@@ -89,15 +89,20 @@ const tokColor = it => itemOf(it).color || (theme.colorTokensByCategory ? cat(it
 const tokHTML = (it, cls = "") => `<div class="tok ${cls}" style="--c:${esc(tokColor(it))}">${art(itemOf(it).icon)}</div>`;
 
 /* ---------- 새 게임 ---------- */
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/* 학급 순위에 참여 중이면 같은 반, 같은 날, 같은 테마·난이도는 모두 같은 판이 나옵니다 (씨앗 난수) */
+let rnd = Math.random;
+const seeded = str => { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  let a = h >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function newGame(themeId, diff) {
   const t = T.get(themeId); applyTheme(t);
+  const seed = window.Rank && window.Rank.seedFor(t.id, diff); rnd = seed ? seeded(seed) : Math.random;
   const d = DIFFS[diff], need = t.need, nc = t.columns;
   const cats = shuffle(t.categories.slice()).slice(0, Math.min(t.categories.length, d.cats));
   const items = [];
   for (let k = 0; k < d.orders; k++) {
     const c = cats[k % cats.length];
-    for (let n = 0; n < need; n++) items.push({ c: c.id, i: Math.random() * c.items.length | 0, u: uid++ });
+    for (let n = 0; n < need; n++) items.push({ c: c.id, i: rnd() * c.items.length | 0, u: uid++ });
   }
   shuffle(items);
   const cols = Array.from({ length: nc }, () => []);
@@ -107,14 +112,15 @@ function newGame(themeId, diff) {
   const orders = [];
   cats.forEach(c => {
     const mine = items.filter(it => it.c === c.id).sort((a, b) => depth.get(a.u) - depth.get(b.u));
-    for (let k = 0; k < mine.length; k += need) orders.push({ c: c.id, key: depth.get(mine[k + need - 1].u) + Math.random() * 3 });
+    for (let k = 0; k < mine.length; k += need) orders.push({ c: c.id, key: depth.get(mine[k + need - 1].u) + rnd() * 3 });
   });
   orders.sort((a, b) => a.key - b.key);
   const queue = orders.map(o => o.c);
   S = {
     themeId: t.id, diff, cols, slots: Array(d.rail).fill(null),
     seats: SEATS.map((_, k) => (cats.length >= 4 || k % 2 === 0) && queue.length ? mkSeat(queue.shift(), k) : null),
-    danger: 0,
+    danger: 0, seed: seed || null,
+    run: 0, time: 0, first: 0, combo: 0, maxCombo: 0,  // run: 레일이 돈 거리(바퀴), first: 한 바퀴 안에 배달된 접시
     queue, offset: 0, delivered: 0, total: items.length, status: "play", endIn: 0, av: 4,
     say: t.host.start
   };
@@ -244,6 +250,7 @@ function tapCol(k) {
   if (best < 0) { S.say = "레일이 가득 찼어요. 손님이 가져갈 때까지 기다려요."; renderHud(); SND.full(); return bump($("#belt")); }
   const it = col.shift(); it.fresh = true;
   const from = center(btn.querySelector(".tok"));
+  it.t0 = S.run || 0; it.lap = false;
   S.slots[best] = it; SND.tap();
   fly(it, from, stageXY(at(slotPos(best, DIFFS[S.diff].speed * 0.36))), geo.t);
   renderCols(); renderHud();
@@ -252,6 +259,7 @@ function deliver(i, k) {
   const it = S.slots[i], s = S.seats[k];
   const from = stageXY(at(slotPos(i)));
   S.slots[i] = null; s.got++; S.delivered++;
+  if (!it.lap) { S.first = (S.first || 0) + 1; S.combo = (S.combo || 0) + 1; S.maxCombo = Math.max(S.maxCombo || 0, S.combo); }
   fly(it, from, center($(`#seat${k} .av`)), geo.t, 260);
   const info = itemOf(it);
   if (!theme.colorTokensByCategory) S.say = info.fact ? `${info.name} → ${cat(it.c).name}\n${info.fact}` : `${info.name} → ${cat(it.c).name}`;
@@ -262,6 +270,9 @@ function deliver(i, k) {
 function step(dt) {
   const d = DIFFS[S.diff];
   S.offset = (S.offset + d.speed * dt) % 1;
+  S.run = (S.run || 0) + d.speed * dt; S.time = (S.time || 0) + dt;
+  // 한 바퀴를 다 돌도록 아무도 안 가져간 접시: 콤보가 끊깁니다
+  S.slots.forEach(it => { if (it && !it.lap && S.run - (it.t0 || 0) >= 1) { it.lap = true; S.combo = 0; } });
   S.slots.forEach((it, i) => {
     if (!it) return;
     const p = slotPos(i);
@@ -290,6 +301,15 @@ function finish(win) {
   $("#eIc").innerHTML = art(theme.host.icon); $("#eIc").classList.toggle("win", win);
   $("#eT").textContent = win ? theme.host.win : theme.host.lose;
   $("#eP").textContent = glue(win ? `${DIFFS[S.diff].label} 난이도에서 ${S.total}개를 모두 배달했어요.` : `${S.total}개 중 ${S.delivered}개를 배달했어요. 아무도 원하지 않는 것을 먼저 올리면 레일이 막혀요. 손님 주문을 보고 순서를 골라 보세요.`);
+  // 기록: 첫 바퀴 성공률(주 점수), 걸린 시간, 최고 연속. 별은 이겼을 때만
+  const rate = Math.round((S.first || 0) / S.total * 100), sec = Math.round(S.time || 0);
+  const stars = win ? 1 + (rate >= 80) + (rate >= 95) : 0;
+  const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  $("#eS").innerHTML = (win ? `<div class="stars" aria-label="별 ${stars}개">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></div>` : "")
+    + `<dl><div><dt>첫 바퀴 성공</dt><dd>${rate}%</dd></div><div><dt>걸린 시간</dt><dd>${mmss(sec)}</dd></div><div><dt>최고 연속</dt><dd>${S.maxCombo || 0}</dd></div></dl>`;
+  $("#eR").textContent = "";
+  const res = { win, rate, time: Math.round((S.time || 0) * 10), combo: S.maxCombo || 0, stars, total: S.total, themeId: S.themeId, diff: S.diff, seed: S.seed };
+  if (window.Rank) window.Rank.onFinish(res);
   $("#end").hidden = false;
 }
 function frame(now) {
@@ -307,8 +327,15 @@ function renderMenu() {
   const sel = T.get(pick.themeId), b = $("#bEdit");
   b.textContent = sel.custom ? "이 테마 고치기" : "테마 만들기";
   b.href = sel.custom ? "editor.html?edit=" + encodeURIComponent(sel.id) : "editor.html";
+  if (window.Rank) window.Rank.renderRow();
   $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`).join("");
 }
+/* rank.js(학급 순위)가 쓰는 창구 */
+window.RailGame = {
+  ctx: () => S && S.status !== "play" || !$("#menu").hidden ? { themeId: T.get(pick.themeId).id, diff: pick.diff } : { themeId: S.themeId, diff: S.diff },
+  themeName: id => T.get(id).name, diffLabel: d => (DIFFS[d] || {}).label || d,
+  refresh: () => renderMenu()
+};
 function openMenu() { renderMenu(); $("#end").hidden = true; $("#menu").hidden = false; }
 $("#thList").addEventListener("click", e => { const b = e.target.closest(".th"); if (b) { pick.themeId = b.dataset.id; applyTheme(T.get(pick.themeId)); renderMenu(); } });
 $("#dfList").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick.diff = b.dataset.d; renderMenu(); } });

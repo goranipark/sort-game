@@ -8,6 +8,7 @@ const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })
 
 const files = [
   "index.html", "editor.html", "game.js", "editor.js", "pwa.js", "manifest.webmanifest",
+  "rank.js", "nicknames.js", "firebase-config.js",
   ...walk("themes").filter(f => f.endsWith(".js")),
   "assets/library.js",
   ...walk("assets").filter(f => f.endsWith(".webp")),   // 원본 png, svg는 빼고

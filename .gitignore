@@ -6,3 +6,6 @@ tools/raw/
 # 예전 형식의 그림 (게임은 .webp를 씁니다)
 assets/**/*.png
 assets/**/*.svg
+.firebase/
+firebase-debug.log
+firestore-debug.log
