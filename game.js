@@ -6,16 +6,22 @@ const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 /* 아이콘: 이모지 같은 글자, 또는 그림 파일 경로(assets/…png|jpg|gif|webp|svg), 또는 data:image URI */
 const IMG = /^(data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]|[\w\-./가-힣]+\.(png|jpe?g|gif|webp|svg)(\?.*)?$)/i;
 const art = v => { v = String(v ?? ""); return IMG.test(v) && !v.includes("..") ? `<img class="art" src="${esc(v)}" alt="" draggable="false">` : esc(v); };
+/* 다섯 단계. 수치는 tools/sim-difficulty.js 로 확인합니다 (아무거나 누르는 봇 / 주문을 보는 봇의 이긴 비율) */
 const DIFFS = {
-  easy:   { label: "쉬움",   orders: 8,  cats: 4, rail: 14, speed: 0.085 },
-  normal: { label: "보통",   orders: 12, cats: 5, rail: 11, speed: 0.1 },
-  hard:   { label: "어려움", orders: 16, cats: 6, rail: 9,  speed: 0.12 }
+  practice:  { label: "연습",   orders: 6,  cats: 3, rail: 16, speed: 0.07 },
+  easy:      { label: "쉬움",   orders: 8,  cats: 4, rail: 14, speed: 0.085 },
+  normal:    { label: "보통",   orders: 12, cats: 5, rail: 9,  speed: 0.1 },
+  hard:      { label: "어려움", orders: 16, cats: 5, rail: 7,  speed: 0.12 },
+  challenge: { label: "도전",   orders: 20, cats: 6, rail: 6,  speed: 0.14 }
 };
 const SEATS = ["t l", "t r", "b r", "b l"];
 const DANGER = 5;
 const LS = "railPuzzle.customThemes";
 let S = null, theme = null, geo = null, uid = 1, last = 0;
-let pick = { themeId: null, diff: "normal" };
+/* 마지막으로 고른 테마와 단계는 이 브라우저에만 기억합니다 (개인 정보는 저장하지 않음) */
+const LS_PICK = "railPuzzle.pick";
+let pick = (() => { try { const p = JSON.parse(localStorage.getItem(LS_PICK)); if (p && DIFFS[p.diff]) return { themeId: p.themeId || null, diff: p.diff }; } catch (e) {} return { themeId: null, diff: "easy" }; })();
+const savePick = () => { try { localStorage.setItem(LS_PICK, JSON.stringify(pick)); } catch (e) {} };
 const toks = new Map();
 
 /* ---------- 테마 검사와 저장 ---------- */
@@ -271,7 +277,7 @@ function renderMenu() {
 function openMenu() { renderMenu(); $("#end").hidden = true; $("#menu").hidden = false; }
 $("#thList").addEventListener("click", e => { const b = e.target.closest(".th"); if (b) { pick.themeId = b.dataset.id; applyTheme(T.get(pick.themeId)); renderMenu(); } });
 $("#dfList").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick.diff = b.dataset.d; renderMenu(); } });
-$("#bStart").addEventListener("click", () => { $("#menu").hidden = true; newGame(pick.themeId, pick.diff); });
+$("#bStart").addEventListener("click", () => { $("#menu").hidden = true; savePick(); newGame(pick.themeId, pick.diff); });
 $("#bMenu").addEventListener("click", openMenu);
 $("#bRe").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
 $("#bAgain").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
@@ -303,7 +309,7 @@ function start(saved) {
     S = snap; S.danger = S.danger || 0; applyTheme(T.get(S.themeId)); uid = Math.max(uid, ...S.slots.concat(...S.cols).filter(Boolean).map(i => i.u + 1), 1);
     layout(); renderAll();
   } else {
-    newGame(T.list[0].id, "normal"); openMenu();
+    newGame(T.get(pick.themeId).id, pick.diff); openMenu();
   }
   requestAnimationFrame(frame);
 }

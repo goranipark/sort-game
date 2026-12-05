@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>레일 주문 퍼즐</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="preload" href="fonts/Jua.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+/* 글꼴은 프로젝트 안에 (fonts/, SIL OFL 1.1). 인터넷이 막힌 교실에서도 같은 모양 */
+@font-face{font-family:"Jua";src:url(fonts/Jua.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Gowun Dodum";src:url(fonts/GowunDodum.woff2) format("woff2");font-display:swap}
 /* VOICE game: a picture-book shop counter, warm and a little handmade
    IDEA a conveyor-belt counter: guests sit at the corners, the player loads plates from racks below
    PICTURE the art (assets/*) is hand-drawn stickers with a white edge. The rail, the plates and the characters carry the colour.
@@ -126,8 +128,8 @@ img.art{display:block;width:84%;height:84%;object-fit:contain;pointer-events:non
 .th[aria-pressed=true]{--fbg:color-mix(in srgb,var(--accent) 14%,var(--panel));--fbd:var(--ink);--fsh:var(--print)}
 .th .e{font-size:32px;text-align:center}
 .th small{display:block;font:var(--fs-s)/1.4 "Gowun Dodum",sans-serif;opacity:.8}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
-.seg button{min-height:44px;border-radius:var(--r-ctl);font-size:var(--fs-m);--fbg:transparent;--fbd:color-mix(in srgb,var(--ink) 30%,transparent);--fsh:transparent}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:16px}
+.seg button{min-height:44px;padding:0;border-radius:var(--r-ctl);font-size:var(--fs-m);white-space:nowrap;--fbg:transparent;--fbd:color-mix(in srgb,var(--ink) 30%,transparent);--fsh:transparent}
 .seg button[aria-pressed=true]{color:var(--panel);--fbg:var(--ink);--fbd:var(--ink);--fsh:var(--print)}
 .go{width:100%;min-height:52px;border-radius:var(--r-box);color:#fff;font-size:var(--fs-l);--fbg:var(--accent);--fsh:var(--ink);text-shadow:1px 1px 0 color-mix(in srgb,var(--ink) 40%,transparent)}
 .go::before{box-shadow:2px 4px 0 var(--fsh)}
