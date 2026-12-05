@@ -20,7 +20,7 @@ module.exports = {
     gbottle:   { kind: "object", subject: "an empty brown glass bottle" },
     jar:       { kind: "object", subject: "an empty clean glass jam jar without lid" },
     tissue:    { kind: "object", subject: "a crumpled used tissue" },
-    toothbrush:{ kind: "object", subject: "an old toothbrush" },
+    toothbrush:{ kind: "object", subject: "a single plastic toothbrush lying diagonally, handle and bristles only, no food, no plate, no bowl" },
     pen:       { kind: "object", subject: "a ballpoint pen" }
   }
 };
