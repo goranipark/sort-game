@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>테마 만들기 · 레일 주문 퍼즐</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#8a4b2a">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/Jua.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* 게임과 같은 글꼴, 같은 잉크 테두리. 편집기는 스크롤되는 한 장짜리 종이입니다 */
@@ -154,6 +158,9 @@ dialog::backdrop{background:color-mix(in srgb,var(--ink) 55%,transparent)}
 #pkE{font-size:28px;text-align:center;max-width:160px}
 .empty-lib{font:var(--fs-s)/1.6 "Gowun Dodum",sans-serif;opacity:.7}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+#upd{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:var(--panel);color:var(--ink);border:var(--thin) solid var(--ink);border-radius:var(--r-box);box-shadow:2px 2px 0 var(--print);font-size:var(--fs-s);white-space:nowrap}
+#upd[hidden]{display:none}
+#upd button{min-height:40px;padding:0 12px;border-radius:var(--r-ctl);background:var(--ink);color:var(--panel);font-size:var(--fs-s)}
 </style>
 <script>
 window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.id);if(i>=0)this.list[i]=t;else this.list.push(t);return t},get(id){return this.list.find(x=>x.id===id)||this.list[0]}};
@@ -217,5 +224,7 @@ window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.i
 <script src="themes/science-matter.js"></script>
 <script src="assets/library.js"></script>
 <script src="editor.js"></script>
+<div id="upd" role="status" hidden><span>새 버전이 있어요</span><button type="button">새로 고침</button></div>
+<script src="pwa.js"></script>
 </body>
 </html>

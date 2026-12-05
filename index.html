@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>레일 주문 퍼즐</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#8a4b2a">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" href="fonts/Jua.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* 글꼴은 프로젝트 안에 (fonts/, SIL OFL 1.1). 인터넷이 막힌 교실에서도 같은 모양 */
@@ -44,6 +48,7 @@ header h1{font-size:var(--fs-l);margin:0;font-weight:400;white-space:nowrap;over
 .prog i{position:absolute;inset:4px auto 4px 4px;max-width:calc(100% - 8px);background:var(--accent) repeating-linear-gradient(-45deg,transparent 0 6px,rgba(255,255,255,.22) 6px 10px);border-radius:10px;transition:width .3s}
 .prog b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:var(--fs-s);color:var(--ink);font-variant-numeric:tabular-nums}
 .ib{width:44px;height:44px;border-radius:var(--r-ctl);display:grid;place-items:center;flex:none}
+#bSnd[aria-pressed=true] .off,#bSnd[aria-pressed=false] .on{display:none}
 .ib svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .ib:active,.go:active,.sm:active{translate:2px 2px}
 .ib:active::before,.go:active::before,.sm:active::before{box-shadow:0 0 0 var(--fsh)}
@@ -143,6 +148,9 @@ img.art{display:block;width:84%;height:84%;object-fit:contain;pointer-events:non
 .big.win{animation:hop .5s ease-in-out 3}
 @keyframes hop{50%{translate:0 -8px}}
 @media (prefers-reduced-motion:reduce){#belt.warn,.tok.new,.seat.got .av,.col.shake,#belt.shake,.big.win{animation:none}}
+#upd{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));translate:-50% 0;z-index:50;display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;background:var(--panel);color:var(--ink);border:var(--thin) solid var(--ink);border-radius:var(--r-box);box-shadow:2px 2px 0 var(--print);font-size:var(--fs-s);white-space:nowrap}
+#upd[hidden]{display:none}
+#upd button{min-height:40px;padding:0 12px;border-radius:var(--r-ctl);background:var(--ink);color:var(--panel);font-size:var(--fs-s)}
 </style>
 <script>
 /* 테마 등록소: themes/*.js 파일이 GameThemes.register({...})로 테마를 넣습니다. */
@@ -159,6 +167,7 @@ window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.i
     <button class="ib" id="bMenu" aria-label="테마와 난이도"><svg viewBox="0 0 24 24"><path d="M4.5 6.5c5-.6 10-.4 15 .2M4 12.2c5.4-.3 10.6-.2 15.8.1M4.6 17.8c4.8-.4 9.8-.5 14.9-.1"/></svg></button>
     <h1 id="title">레일 주문 퍼즐</h1>
     <div class="prog" aria-label="배달 진행"><i id="pBar" style="width:0"></i><b id="pTxt">0/0</b></div>
+    <button class="ib" id="bSnd" aria-pressed="false" aria-label="소리 켜기"><svg viewBox="0 0 24 24"><path d="M4.4 9.6h3.3l4.5-3.7c.3 4.1.3 8.2 0 12.3l-4.5-3.7H4.4c-.3-1.6-.3-3.3 0-4.9z"/><path class="on" d="M15.5 9.3c1.2 1.7 1.2 3.8 0 5.5M18.2 6.9c2.3 3.2 2.3 7.1 0 10.3"/><path class="off" d="M15.8 9.6l4.4 4.8M20.3 9.5l-4.5 5"/></svg></button>
     <button class="ib" id="bRe" aria-label="다시 시작"><svg viewBox="0 0 24 24"><path d="M19.4 13.2a7.6 7.6 0 1 1-2.6-6.6"/><path d="M17.8 2.8l-.6 4.4-4.3-.9"/></svg></button>
   </header>
   <div id="stage">
@@ -191,5 +200,7 @@ window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.i
 <script src="themes/science-animals.js"></script>
 <script src="themes/science-matter.js"></script>
 <script src="game.js"></script>
+<div id="upd" role="status" hidden><span>새 버전이 있어요</span><button type="button">새로 고침</button></div>
+<script src="pwa.js"></script>
 </body>
 </html>

@@ -24,6 +24,36 @@ let pick = (() => { try { const p = JSON.parse(localStorage.getItem(LS_PICK)); i
 const savePick = () => { try { localStorage.setItem(LS_PICK, JSON.stringify(pick)); } catch (e) {} };
 const toks = new Map();
 
+/* ---------- 소리: 파일 없이 WebAudio로 짧게 만듭니다. 교실을 생각해 기본은 꺼짐 ---------- */
+const LS_SND = "railPuzzle.sound";
+let sndOn = (() => { try { return localStorage.getItem(LS_SND) === "on"; } catch (e) { return false; } })();
+let ac = null;
+function beep(notes, type = "triangle", vol = 0.12) {
+  if (!sndOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const t0 = ac.currentTime + 0.01;
+    notes.forEach(([f, at, len]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t0 + at);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+      o.connect(g).connect(ac.destination); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+    });
+  } catch (e) {}
+}
+const SND = {
+  tap:  () => beep([[520, 0, 0.06]], "sine", 0.06),
+  give: () => beep([[660, 0, 0.08], [880, 0.06, 0.1]]),
+  done: () => beep([[523, 0, 0.1], [659, 0.08, 0.1], [784, 0.16, 0.18]]),
+  full: () => beep([[196, 0, 0.16], [185, 0.12, 0.2]], "square", 0.04),
+  win:  () => beep([[523, 0, 0.12], [659, 0.12, 0.12], [784, 0.24, 0.12], [1047, 0.36, 0.32]]),
+  lose: () => beep([[440, 0, 0.18], [370, 0.18, 0.18], [294, 0.36, 0.36]], "triangle", 0.1)
+};
+function renderSnd() { const b = $("#bSnd"); b.setAttribute("aria-pressed", sndOn); b.setAttribute("aria-label", sndOn ? "소리 끄기" : "소리 켜기"); }
+
 /* ---------- 테마 검사와 저장 ---------- */
 function normTheme(t) {
   if (!t || typeof t !== "object") throw new Error("JSON 객체가 아니에요.");
@@ -211,10 +241,10 @@ function tapCol(k) {
   if (!col.length) return bump(btn);
   let best = -1, bd = Infinity;
   S.slots.forEach((it, i) => { if (!it) { const d = cdist(slotPos(i), geo.entry); if (d < bd) { bd = d; best = i; } } });
-  if (best < 0) { S.say = "레일이 가득 찼어요. 손님이 가져갈 때까지 기다려요."; renderHud(); return bump($("#belt")); }
+  if (best < 0) { S.say = "레일이 가득 찼어요. 손님이 가져갈 때까지 기다려요."; renderHud(); SND.full(); return bump($("#belt")); }
   const it = col.shift(); it.fresh = true;
   const from = center(btn.querySelector(".tok"));
-  S.slots[best] = it;
+  S.slots[best] = it; SND.tap();
   fly(it, from, stageXY(at(slotPos(best, DIFFS[S.diff].speed * 0.36))), geo.t);
   renderCols(); renderHud();
 }
@@ -225,7 +255,7 @@ function deliver(i, k) {
   fly(it, from, center($(`#seat${k} .av`)), geo.t, 260);
   const info = itemOf(it);
   if (!theme.colorTokensByCategory) S.say = info.fact ? `${info.name} → ${cat(it.c).name}\n${info.fact}` : `${info.name} → ${cat(it.c).name}`;
-  if (s.got >= s.need) { s.done = true; s.wait = 0.9; if (theme.colorTokensByCategory) S.say = "주문 완료"; }
+  if (s.got >= s.need) { s.done = true; s.wait = 0.9; if (theme.colorTokensByCategory) S.say = "주문 완료"; SND.done(); } else SND.give();
   const el = $("#seat" + k); el.classList.remove("got"); void el.offsetWidth; el.classList.add("got");
   renderSeat(k); renderHud();
 }
@@ -249,12 +279,13 @@ function step(dt) {
   if (S.delivered >= S.total) { if ((S.endIn += dt) > 0.8) finish(true); return; }
   // 레일이 가득 찬 채로 DANGER초가 지나면 실패
   const full = S.slots.every(Boolean), before = Math.ceil(DANGER - S.danger);
+  if (full && !S.danger) SND.full();
   S.danger = full ? S.danger + dt : 0;
   if (S.danger >= DANGER) return finish(false);
   if (Math.ceil(DANGER - S.danger) !== before) renderHud();
 }
 function finish(win) {
-  S.status = win ? "win" : "lose";
+  S.status = win ? "win" : "lose"; (win ? SND.win : SND.lose)();
   S.say = win ? theme.host.win : theme.host.lose; renderHud();
   $("#eIc").innerHTML = art(theme.host.icon); $("#eIc").classList.toggle("win", win);
   $("#eT").textContent = win ? theme.host.win : theme.host.lose;
@@ -283,6 +314,8 @@ $("#thList").addEventListener("click", e => { const b = e.target.closest(".th");
 $("#dfList").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick.diff = b.dataset.d; renderMenu(); } });
 $("#bStart").addEventListener("click", () => { $("#menu").hidden = true; savePick(); newGame(pick.themeId, pick.diff); });
 $("#bMenu").addEventListener("click", openMenu);
+$("#bSnd").addEventListener("click", () => { sndOn = !sndOn; try { localStorage.setItem(LS_SND, sndOn ? "on" : "off"); } catch (e) {} renderSnd(); if (sndOn) SND.give(); });
+renderSnd();
 $("#bRe").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
 $("#bAgain").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
 $("#bTheme").addEventListener("click", openMenu);
