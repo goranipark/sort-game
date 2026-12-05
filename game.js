@@ -272,6 +272,10 @@ function frame(now) {
 function renderMenu() {
   if (!pick.themeId) pick.themeId = S?.themeId || T.list[0].id;
   $("#thList").innerHTML = T.list.map(t => `<button class="th" data-id="${esc(t.id)}" aria-pressed="${t.id === pick.themeId}"><span class="e">${art(t.icon || t.categories[0].items[0].icon)}</span><span>${esc(t.name)}${t.custom ? " (내 테마)" : ""}<small>${esc(t.description || t.categories.map(c => c.name).join(", "))}</small></span></button>`).join("");
+  // 내 테마를 고르면 그 테마 고치기, 아니면 새 테마 만들기
+  const sel = T.get(pick.themeId), b = $("#bEdit");
+  b.textContent = sel.custom ? "이 테마 고치기" : "테마 만들기";
+  b.href = sel.custom ? "editor.html?edit=" + encodeURIComponent(sel.id) : "editor.html";
   $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`).join("");
 }
 function openMenu() { renderMenu(); $("#end").hidden = true; $("#menu").hidden = false; }
@@ -283,26 +287,18 @@ $("#bRe").addEventListener("click", () => { $("#end").hidden = true; newGame(S.t
 $("#bAgain").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
 $("#bTheme").addEventListener("click", openMenu);
 $("#cols").addEventListener("click", e => { const b = e.target.closest(".col"); if (b) tapCol(+b.dataset.k); });
-$("#bLoad").addEventListener("click", () => {
-  const m = $("#imsg");
-  try {
-    const t = normTheme(JSON.parse($("#tjson").value)); t.custom = true; t.colorTokensByCategory = !!t.colorTokensByCategory;
-    T.register(t); saveCustom(); pick.themeId = t.id; applyTheme(t); renderMenu();
-    m.textContent = `'${t.name}' 테마를 불러왔어요. 시작하기를 누르세요.`;
-  } catch (err) { m.textContent = "불러오지 못했어요: " + err.message; }
-});
-$("#bCopy").addEventListener("click", () => {
-  const t = Object.assign({}, T.get(pick.themeId)); delete t.custom;
-  const txt = JSON.stringify(t, null, 2), ta = $("#tjson"); ta.value = txt;
-  const ok = () => $("#imsg").textContent = "복사했어요. 아래 칸에도 넣어 두었으니 고쳐서 불러오면 돼요.";
-  try { navigator.clipboard.writeText(txt).then(ok, () => { ta.select(); $("#imsg").textContent = "아래 칸에 넣어 두었어요. 직접 복사해 주세요."; }); } catch (e) { ta.select(); }
-});
 const ro = new ResizeObserver(() => { if (S) { layout(); drawRail(); } });
 ro.observe($("#stage"));
 
 /* ---------- 시작 ---------- */
 T.list.forEach(normTheme);
 loadCustom();
+/* 편집기의 '저장하고 해 보기'는 index.html?theme=<id> 로 옵니다 */
+{
+  const q = new URLSearchParams(location.search).get("theme");
+  if (q && T.list.some(t => t.id === q)) { pick.themeId = q; savePick(); }
+  if (q) history.replaceState(null, "", location.pathname);
+}
 function start(saved) {
   const snap = saved && saved.S;
   if (snap && snap.status === "play" && T.list.some(t => t.id === snap.themeId)) {
