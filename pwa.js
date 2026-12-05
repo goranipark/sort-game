@@ -10,7 +10,7 @@
     bar.hidden = false;
     bar.querySelector("button").onclick = () => w.postMessage("skip");
   };
-  addEventListener("load", () => {
+  const go = () => {
     navigator.serviceWorker.register("sw.js").then(reg => {
       if (reg.waiting && navigator.serviceWorker.controller) show(reg.waiting);
       reg.addEventListener("updatefound", () => {
@@ -20,5 +20,7 @@
     }).catch(() => {});
     let done = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => { if (!done) { done = true; location.reload(); } });
-  });
+  };
+  // 첫 화면 그림이 다 뜬 뒤에 저장을 시작합니다 (이미 다 떴으면 바로)
+  if (document.readyState === "complete") go(); else addEventListener("load", go);
 })();
