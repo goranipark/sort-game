@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>레일 주문 퍼즐</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* VOICE game: a picture-book shop counter, warm and a little handmade
+   IDEA a conveyor-belt counter: guests sit at the corners, the player loads plates from racks below
+   PICTURE the art (assets/*) is hand-drawn stickers with a white edge. The rail, the plates and the characters carry the colour.
+           Signature: a wobbly brown ink outline, only on the rail, the cards and the big buttons. Small chrome stays flat and thin.
+   COLOUR set by the theme (stage, counter, belt, edge, one accent); ink outlines tie every theme together
+   TYPE Jua (one weight) for everything in play, Gowun Dodum (400 only) for paragraphs. Sizes 12/14/16/20/28 only
+   SPACE 4px grid. Radius 12 controls, 16 boxes, 20 cards
+   LAYOUT one phone-shaped column: header, belt stage, five racks; centred up to 520px on wide screens */
+:root{--stage:#f6e3c3;--counter:#8a4b2a;--belt:#eceff2;--edge:#c9312b;--plate:#fffaf0;--ink:#3b2314;--accent:#e2462e;--panel:#fff;color-scheme:light;
+  --fs-xs:12px;--fs-s:14px;--fs-m:16px;--fs-l:20px;--fs-xl:28px;
+  --r-ctl:12px;--r-box:16px;--r-card:20px;
+  --line:2.5px;--thin:2px;--print:color-mix(in srgb,var(--ink) 80%,transparent);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .12 0 0 0 0 .06 0 0 0 .5 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --wood:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008 .16' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--counter) var(--wood);color:var(--ink);font:var(--fs-m)/1.4 "Jua","Gowun Dodum",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;word-break:keep-all;overflow-wrap:break-word}
+/* 한국어는 어절 단위로 줄바꿈. 문단은 마지막 줄이 한 단어만 남지 않게 */
+p,small,details,#eP{text-wrap:pretty}
+.card h2{text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+/* 종이 결은 바탕(헤더와 무대)에만. 카드와 말풍선 위에는 깔지 않습니다 */
+#app{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;background:var(--grain),var(--stage);position:relative;padding-top:env(safe-area-inset-top,0px);isolation:isolate}
+
+/* 테두리 두 종류: 손그림(흔들림+굵은 선)은 카드와 큰 버튼만, 나머지는 얇고 평평하게 */
+.ib,.prog,.av,.bub,.card,.col,.th,.seg button,.go,.sm{position:relative;isolation:isolate;--fbg:var(--panel);--fbd:var(--ink);--fsh:var(--print)}
+.ib::before,.prog::before,.av::before,.bub::before,.card::before,.col::before,.th::before,.seg button::before,.go::before,.sm::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--fbg);border:var(--thin) solid var(--fbd);box-shadow:2px 2px 0 var(--fsh);z-index:-1;pointer-events:none}
+.card::before,.go::before{border-width:var(--line);filter:url(#wob)}
+
+header{flex:none;display:flex;align-items:center;gap:8px;padding:12px 16px}
+header h1{font-size:var(--fs-l);margin:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.prog{flex:1.2;height:28px;border-radius:14px}
+.prog i{position:absolute;inset:4px auto 4px 4px;max-width:calc(100% - 8px);background:var(--accent) repeating-linear-gradient(-45deg,transparent 0 6px,rgba(255,255,255,.22) 6px 10px);border-radius:10px;transition:width .3s}
+.prog b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;font-size:var(--fs-s);color:var(--ink);font-variant-numeric:tabular-nums}
+.ib{width:44px;height:44px;border-radius:var(--r-ctl);display:grid;place-items:center;flex:none}
+.ib svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ib:active,.go:active,.sm:active{translate:2px 2px}
+.ib:active::before,.go:active::before,.sm:active::before{box-shadow:0 0 0 var(--fsh)}
+
+#stage{position:relative;overflow:hidden;flex:1 1 0;min-height:300px;
+  background:radial-gradient(color-mix(in srgb,var(--ink) 10%,transparent) 1.3px,transparent 1.8px) 0 0/20px 20px;border-top:var(--thin) solid var(--ink)}
+/* 레일: 이 화면의 주인공. 굵은 잉크 선, 가운데 이음선, 손그림 흔들림 */
+#belt{position:absolute;border-style:solid;border-color:var(--belt);filter:url(#wob);
+  background:var(--edge) repeating-linear-gradient(-35deg,transparent 0 8px,rgba(0,0,0,.08) 8px 9.5px);
+  box-shadow:0 0 0 var(--line) var(--ink),inset 0 0 0 var(--line) var(--ink),4px 6px 0 var(--line) var(--print)}
+#belt::before{content:"";position:absolute;inset:calc(var(--b,40px) / -2);border-radius:calc(var(--R,60px) - var(--b,40px) / 2);border:2px dashed color-mix(in srgb,var(--ink) 30%,transparent);pointer-events:none}
+#inner{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;color:#fff;padding:8px;overflow:hidden;container-type:size}
+#host{font-size:clamp(28px,min(9vw,30cqh),52px);line-height:1;flex:none}
+#host img.art{width:clamp(40px,48cqh,96px);height:clamp(40px,48cqh,96px);margin:0 auto}
+#say{font-size:var(--fs-m);line-height:1.35;max-width:24ch;text-shadow:1px 1px 0 color-mix(in srgb,var(--ink) 45%,transparent)}
+#say span{display:block;text-wrap:balance}
+/* 레일 개수는 거의 찼을 때만 */
+#cap{display:none;font-size:var(--fs-s);color:#ffe27a;font-variant-numeric:tabular-nums}
+#cap.full{display:block}
+@container (max-height:150px){#say{font-size:var(--fs-s)}}
+#belt.warn{border-color:#ffd2c8;animation:pulse .6s infinite alternate}
+@keyframes pulse{to{border-color:#ff9a80}}
+#rail{position:absolute;inset:0;pointer-events:none}
+/* 접시: 납작한 색 + 안쪽 테 + 잉크 선 + 어긋난 인쇄 그림자 */
+.tok{position:absolute;left:0;top:0;width:var(--t,40px);height:var(--t,40px);border-radius:50%;background:var(--c,var(--plate));
+  box-shadow:inset 0 0 0 calc(var(--t,40px) * .07) rgba(255,255,255,.6),0 0 0 var(--thin) var(--ink),2px 2px 0 var(--thin) var(--print);
+  display:grid;place-items:center;font-size:calc(var(--t,40px)*.58);line-height:1;will-change:transform}
+.tok.new{animation:appear .12s .3s both}
+@keyframes appear{from{opacity:0;scale:.4}to{opacity:1;scale:1}}
+.seat{position:absolute;width:60px;height:60px;z-index:2}
+.av{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:36px;--fbg:color-mix(in srgb,var(--stage) 55%,var(--panel))}
+.av img.art{width:94%;height:94%}
+.av svg{width:32px;height:32px;fill:none;stroke:var(--ink);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.seat.got .av{animation:chomp .25s}
+@keyframes chomp{50%{transform:scale(1.15)}}
+.bub{position:absolute;width:132px;border-radius:var(--r-ctl);padding:4px 8px;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}
+/* 말풍선 꼬리: 손님 쪽으로 */
+.bub::after{content:"";position:absolute;width:12px;height:12px;background:var(--fbg);border:solid var(--ink);border-width:0 var(--thin) var(--thin) 0;rotate:45deg}
+.seat.t .bub{bottom:68px}.seat.b .bub{top:68px}.seat.l .bub{left:0}.seat.r .bub{right:0}
+.seat.t .bub::after{bottom:-7px}.seat.b .bub::after{top:-7px;rotate:225deg}
+.seat.l .bub::after{left:24px}.seat.r .bub::after{right:24px}
+.bub .ic{font-size:24px;grid-row:span 2;display:grid;place-items:center}
+.bub .ic svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.bub .nm{font-size:var(--fs-m);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bub .ct{font-size:var(--fs-xs);display:flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:8px;border-radius:4px;background:color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ink) 45%,transparent);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--cc,var(--accent));transition:width .25s}
+/* 주문 완료: 그 분류의 색으로 */
+.seat.done .bub{--fbg:color-mix(in srgb,var(--cc,var(--accent)) 35%,var(--panel))}
+.seat.empty .av{opacity:.5}.seat.empty .bub{display:none}
+
+/* 선반: 나무 카운터에 파인 홈 */
+#cols{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:8px;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));flex:none;height:clamp(220px,40%,360px);
+  background:var(--counter) var(--wood);background-blend-mode:multiply;border-top:var(--thin) solid var(--ink);box-shadow:inset 0 4px 0 color-mix(in srgb,var(--counter) 70%,black)}
+.col{border-radius:var(--r-box);padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;overflow:hidden;
+  --fbg:color-mix(in srgb,var(--counter) 70%,black);--fbd:color-mix(in srgb,var(--ink) 85%,black);--fsh:rgba(255,255,255,.12);-webkit-mask-image:linear-gradient(#000 80%,transparent)}
+.col:focus-visible{outline:3px solid #fff}
+.col:active{--fbg:color-mix(in srgb,var(--counter) 82%,black)}
+.col .it{display:flex;flex-direction:column;align-items:center;flex:none;opacity:.82}
+.col .it .tok{position:relative;--t:40px}
+.col .it:first-child{opacity:1}
+.col .it:first-child .tok{--t:48px;box-shadow:inset 0 0 0 3px rgba(255,255,255,.6),0 0 0 var(--thin) var(--ink),0 0 0 5px #fff,2px 4px 0 5px rgba(0,0,0,.3)}
+.col .lb{font-size:var(--fs-xs);color:#fff;margin-top:4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 var(--ink)}
+.col .it:first-child .lb{margin-top:8px}
+img.art{display:block;width:84%;height:84%;object-fit:contain;pointer-events:none}
+.big img.art{width:1.9em;height:1.9em;margin:0 auto}
+.bub .ic img.art{width:28px;height:28px}
+.th .e img.art{width:44px;height:44px;margin:0 auto}
+.col.shake,#belt.shake{animation:shake .3s}
+@keyframes shake{25%{translate:-4px}75%{translate:4px}}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:20}
+#fx .tok{position:fixed}
+
+.ov{position:absolute;inset:0;z-index:30;background:color-mix(in srgb,var(--ink) 55%,transparent);display:grid;place-items:center;padding:16px;overflow:auto}
+.ov[hidden]{display:none}
+.card{width:min(100%,440px);border-radius:var(--r-card);padding:20px;--fbg:color-mix(in srgb,var(--panel) 88%,var(--stage));--fsh:var(--ink)}
+.card::before{box-shadow:4px 6px 0 var(--fsh)}
+.card h2{font-size:var(--fs-xl);line-height:1.1;margin:0 0 8px;font-weight:400}
+.card p{font:var(--fs-s)/1.6 "Gowun Dodum",sans-serif;margin:0 0 16px}
+.themes{display:grid;gap:8px;margin-bottom:16px}
+.th{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;text-align:left;border-radius:var(--r-box);padding:8px 12px;min-height:64px;--fbg:transparent;--fbd:color-mix(in srgb,var(--ink) 30%,transparent);--fsh:transparent}
+.th[aria-pressed=true]{--fbg:color-mix(in srgb,var(--accent) 14%,var(--panel));--fbd:var(--ink);--fsh:var(--print)}
+.th .e{font-size:32px;text-align:center}
+.th small{display:block;font:var(--fs-s)/1.4 "Gowun Dodum",sans-serif;opacity:.8}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.seg button{min-height:44px;border-radius:var(--r-ctl);font-size:var(--fs-m);--fbg:transparent;--fbd:color-mix(in srgb,var(--ink) 30%,transparent);--fsh:transparent}
+.seg button[aria-pressed=true]{color:var(--panel);--fbg:var(--ink);--fbd:var(--ink);--fsh:var(--print)}
+.go{width:100%;min-height:52px;border-radius:var(--r-box);color:#fff;font-size:var(--fs-l);--fbg:var(--accent);--fsh:var(--ink);text-shadow:1px 1px 0 color-mix(in srgb,var(--ink) 40%,transparent)}
+.go::before{box-shadow:2px 4px 0 var(--fsh)}
+.row{display:flex;gap:8px;margin-top:8px}
+.row .go{flex:1}
+.go.alt{--fbg:var(--ink);--fsh:var(--print)}
+details{margin-top:16px;font:var(--fs-s)/1.6 "Gowun Dodum",sans-serif}
+summary{cursor:pointer;min-height:32px;font-family:"Jua",sans-serif;font-size:var(--fs-m)}
+textarea{width:100%;height:152px;font:var(--fs-xs)/1.4 ui-monospace,monospace;border:var(--thin) solid var(--ink);border-radius:var(--r-ctl);padding:8px;margin:8px 0;background:#fff;color:#222}
+.sm{min-height:40px;padding:0 12px;border-radius:var(--r-ctl);font-size:var(--fs-s);--fbg:transparent;--fsh:transparent}
+#imsg{font-size:var(--fs-s);margin:8px 0 0;min-height:1.4em}
+.big{font-size:56px;text-align:center;line-height:1;margin-bottom:8px}
+.big.win{animation:hop .5s ease-in-out 3}
+@keyframes hop{50%{translate:0 -8px}}
+@media (prefers-reduced-motion:reduce){#belt.warn,.tok.new,.seat.got .av,.col.shake,#belt.shake,.big.win{animation:none}}
+</style>
+<script>
+/* 테마 등록소: themes/*.js 파일이 GameThemes.register({...})로 테마를 넣습니다. */
+window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.id);if(i>=0)this.list[i]=t;else this.list.push(t);return t},get(id){return this.list.find(x=>x.id===id)||this.list[0]}};
+</script>
+</head>
+<body>
+<!-- 손그림 흔들림 필터: 테두리를 살짝 일그러뜨립니다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+</svg>
+<div id="app">
+  <header>
+    <button class="ib" id="bMenu" aria-label="테마와 난이도"><svg viewBox="0 0 24 24"><path d="M4.5 6.5c5-.6 10-.4 15 .2M4 12.2c5.4-.3 10.6-.2 15.8.1M4.6 17.8c4.8-.4 9.8-.5 14.9-.1"/></svg></button>
+    <h1 id="title">레일 주문 퍼즐</h1>
+    <div class="prog" aria-label="배달 진행"><i id="pBar" style="width:0"></i><b id="pTxt">0/0</b></div>
+    <button class="ib" id="bRe" aria-label="다시 시작"><svg viewBox="0 0 24 24"><path d="M19.4 13.2a7.6 7.6 0 1 1-2.6-6.6"/><path d="M17.8 2.8l-.6 4.4-4.3-.9"/></svg></button>
+  </header>
+  <div id="stage">
+    <div id="belt"></div>
+    <div id="inner"><div id="host"></div><div id="say">불러오는 중…</div><div id="cap">레일 0/0</div></div>
+    <div id="rail"></div>
+  </div>
+  <div id="cols"></div>
+  <div class="ov" id="menu" hidden>
+    <div class="card">
+      <h2>무엇을 서빙할까요?</h2>
+      <p>아래 선반을 눌러 맨 위 접시를 레일에 올리세요. 레일이 손님 앞을 지나면 원하는 것만 가져갑니다. 레일이 꽉 찬 채로 5초가 지나면 끝나요. 아무도 원하지 않는 접시는 레일을 막아요.</p>
+      <div class="themes" id="thList"></div>
+      <div class="seg" id="dfList"></div>
+      <button class="go" id="bStart">시작하기</button>
+      <details>
+        <summary>내 테마 불러오기 (JSON)</summary>
+        <p style="margin:8px 0">테마 JSON을 붙여넣고 불러오세요. 현재 테마를 복사해 틀로 쓸 수 있어요. 불러온 테마는 이 브라우저에만 저장됩니다.</p>
+        <textarea id="tjson" spellcheck="false" aria-label="테마 JSON"></textarea>
+        <div class="row" style="margin-top:0"><button class="sm" id="bLoad">불러오기</button><button class="sm" id="bCopy">현재 테마 JSON 복사</button></div>
+        <div id="imsg" role="status"></div>
+      </details>
+    </div>
+  </div>
+  <div class="ov" id="end" hidden>
+    <div class="card">
+      <div class="big" id="eIc"></div>
+      <h2 id="eT">완판!</h2>
+      <p id="eP"></p>
+      <div class="row"><button class="go" id="bAgain">다시 하기</button><button class="go alt" id="bTheme">테마 바꾸기</button></div>
+    </div>
+  </div>
+</div>
+<div id="fx"></div>
+<script src="themes/food.js"></script>
+<script src="themes/science-animals.js"></script>
+<script src="themes/science-matter.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# 비밀 키
+.env
+# 그림 생성 도구의 설치 파일과 원본(용량이 큼)
+tools/node_modules/
+tools/raw/
+# 예전 형식의 그림 (게임은 .webp를 씁니다)
+assets/**/*.png
+assets/**/*.svg

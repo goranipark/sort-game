@@ -1,0 +1,312 @@
+/* 레일 주문 퍼즐 엔진. 테마 내용은 모두 themes/*.js 또는 불러온 JSON에서 옵니다. */
+{
+const T = window.GameThemes;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+/* 아이콘: 이모지 같은 글자, 또는 그림 파일 경로(assets/…png|jpg|gif|webp|svg), 또는 data:image URI */
+const IMG = /^(data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]|[\w\-./가-힣]+\.(png|jpe?g|gif|webp|svg)(\?.*)?$)/i;
+const art = v => { v = String(v ?? ""); return IMG.test(v) && !v.includes("..") ? `<img class="art" src="${esc(v)}" alt="" draggable="false">` : esc(v); };
+const DIFFS = {
+  easy:   { label: "쉬움",   orders: 8,  cats: 4, rail: 14, speed: 0.085 },
+  normal: { label: "보통",   orders: 12, cats: 5, rail: 11, speed: 0.1 },
+  hard:   { label: "어려움", orders: 16, cats: 6, rail: 9,  speed: 0.12 }
+};
+const SEATS = ["t l", "t r", "b r", "b l"];
+const DANGER = 5;
+const LS = "railPuzzle.customThemes";
+let S = null, theme = null, geo = null, uid = 1, last = 0;
+let pick = { themeId: null, diff: "normal" };
+const toks = new Map();
+
+/* ---------- 테마 검사와 저장 ---------- */
+function normTheme(t) {
+  if (!t || typeof t !== "object") throw new Error("JSON 객체가 아니에요.");
+  if (!t.name) throw new Error("name이 필요해요.");
+  if (!Array.isArray(t.categories) || t.categories.length < 2) throw new Error("categories가 2개 이상 필요해요.");
+  t.categories.forEach((c, i) => {
+    if (!c.name) throw new Error(`categories[${i}]에 name이 없어요.`);
+    c.id = String(c.id || "c" + i);
+    if (!Array.isArray(c.items) || !c.items.length) throw new Error(`'${c.name}'에 items가 없어요.`);
+    c.items.forEach((it, j) => { if (!it.icon) throw new Error(`'${c.name}'의 items[${j}]에 icon이 없어요.`); it.name = it.name || c.name; });
+  });
+  t.id = String(t.id || "custom-" + t.name);
+  t.need = Math.max(2, Math.min(12, +t.need || 6));
+  t.columns = Math.max(3, Math.min(6, +t.columns || 5));
+  t.host = Object.assign({ icon: "🙂", start: "선반을 눌러 레일에 올려 주세요.", win: "모두 배달했어요!", lose: "레일이 꽉 찼어요." }, t.host);
+  t.palette = Object.assign({}, T.list[0]?.palette, t.palette);
+  t.customers = Array.isArray(t.customers) && t.customers.length ? t.customers : ["🙂", "😀", "🤓", "😎"];
+  return t;
+}
+function loadCustom() { try { (JSON.parse(localStorage.getItem(LS)) || []).forEach(t => T.register(Object.assign(normTheme(t), { custom: true }))); } catch (e) {} }
+function saveCustom() { try { localStorage.setItem(LS, JSON.stringify(T.list.filter(t => t.custom))); } catch (e) {} }
+
+function applyTheme(t) {
+  theme = t;
+  const p = t.palette, r = document.documentElement.style;
+  for (const k of ["stage", "counter", "belt", "edge", "plate", "ink", "accent", "panel"]) if (p[k]) r.setProperty("--" + k, p[k]);
+  $("#title").textContent = t.name;
+  $("#host").innerHTML = art(t.host.icon);
+}
+const cat = id => theme.categories.find(c => c.id === id);
+const itemOf = it => cat(it.c).items[it.i] || cat(it.c).items[0];
+const tokColor = it => itemOf(it).color || (theme.colorTokensByCategory ? cat(it.c).color : "") || "var(--plate)";
+const tokHTML = (it, cls = "") => `<div class="tok ${cls}" style="--c:${esc(tokColor(it))}">${art(itemOf(it).icon)}</div>`;
+
+/* ---------- 새 게임 ---------- */
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function newGame(themeId, diff) {
+  const t = T.get(themeId); applyTheme(t);
+  const d = DIFFS[diff], need = t.need, nc = t.columns;
+  const cats = shuffle(t.categories.slice()).slice(0, Math.min(t.categories.length, d.cats));
+  const items = [];
+  for (let k = 0; k < d.orders; k++) {
+    const c = cats[k % cats.length];
+    for (let n = 0; n < need; n++) items.push({ c: c.id, i: Math.random() * c.items.length | 0, u: uid++ });
+  }
+  shuffle(items);
+  const cols = Array.from({ length: nc }, () => []);
+  items.forEach((it, k) => cols[k % nc].push(it));
+  const depth = new Map(); cols.forEach(col => col.forEach((it, k) => depth.set(it.u, k)));
+  // 주문 순서: 해당 재료가 선반 위쪽에 있는 주문부터 (조금 섞어서)
+  const orders = [];
+  cats.forEach(c => {
+    const mine = items.filter(it => it.c === c.id).sort((a, b) => depth.get(a.u) - depth.get(b.u));
+    for (let k = 0; k < mine.length; k += need) orders.push({ c: c.id, key: depth.get(mine[k + need - 1].u) + Math.random() * 3 });
+  });
+  orders.sort((a, b) => a.key - b.key);
+  const queue = orders.map(o => o.c);
+  S = {
+    themeId: t.id, diff, cols, slots: Array(d.rail).fill(null),
+    seats: SEATS.map((_, k) => (cats.length >= 4 || k % 2 === 0) && queue.length ? mkSeat(queue.shift(), k) : null),
+    danger: 0,
+    queue, offset: 0, delivered: 0, total: items.length, status: "play", endIn: 0, av: 4,
+    say: t.host.start
+  };
+  toks.forEach(el => el.remove()); toks.clear();
+  layout(); renderAll();
+}
+function mkSeat(c, k) { return { c, got: 0, need: theme.need, av: k % theme.customers.length, done: false, wait: 0 }; }
+
+/* ---------- 레일 모양 ---------- */
+function layout() {
+  const st = $("#stage"), W = st.clientWidth, H = st.clientHeight;
+  const mx = 22, my = Math.min(140, H * 0.24);
+  const b = Math.max(34, Math.min(50, Math.min(W, H) * 0.12));
+  const x0 = mx, y0 = my, w = W - 2 * mx, h = Math.max(120, H - 2 * my);
+  const R = Math.min(w, h) * 0.26;
+  const belt = $("#belt");
+  Object.assign(belt.style, { left: x0 + "px", top: y0 + "px", width: w + "px", height: h + "px", borderWidth: b + "px", borderRadius: R + "px" });
+  belt.style.setProperty("--b", b + "px"); belt.style.setProperty("--R", R + "px");
+  Object.assign($("#inner").style, { left: x0 + b + "px", top: y0 + b + "px", width: w - 2 * b + "px", height: h - 2 * b + "px" });
+  const px = x0 + b / 2, py = y0 + b / 2, pw = w - b, ph = h - b, pr = Math.max(4, R - b / 2);
+  const a = pw - 2 * pr, v = ph - 2 * pr, c = pr * Math.PI / 2, L = 2 * a + 2 * v + 4 * c;
+  geo = { px, py, pw, ph, pr, a, v, c, L, b, entry: a + c + v + c + a / 2, W, H, x0, y0, w, h, R };
+  // 손님 자리: 레일 모서리 바깥
+  const ro = R * (1 - Math.SQRT1_2);
+  const pts = [[x0 + ro, y0 + ro], [x0 + w - ro, y0 + ro], [x0 + w - ro, y0 + h - ro], [x0 + ro, y0 + h - ro]];
+  geo.q = [L - c / 2, a + c / 2, a + c + v + c / 2, a + c + v + c + a + c / 2];
+  geo.seatXY = pts.map(([x, y], k) => [x + (k === 0 || k === 3 ? -6 : 6), y + (k < 2 ? -6 : 6)]);
+  const K = S ? S.slots.length : 14;
+  geo.sp = L / K;
+  geo.t = Math.max(26, Math.min(b - 6, geo.sp * 0.86));
+  renderSeats();
+}
+function at(s) {
+  const { px, py, pw, ph, pr, a, v, c, L } = geo; s = ((s % L) + L) % L;
+  const arc = (cx, cy, a0, d) => { const an = a0 + d / pr; return [cx + pr * Math.cos(an), cy + pr * Math.sin(an)]; };
+  if (s < a) return [px + pr + s, py]; s -= a;
+  if (s < c) return arc(px + pw - pr, py + pr, -Math.PI / 2, s); s -= c;
+  if (s < v) return [px + pw, py + pr + s]; s -= v;
+  if (s < c) return arc(px + pw - pr, py + ph - pr, 0, s); s -= c;
+  if (s < a) return [px + pw - pr - s, py + ph]; s -= a;
+  if (s < c) return arc(px + pr, py + ph - pr, Math.PI / 2, s); s -= c;
+  if (s < v) return [px, py + ph - pr - s]; s -= v;
+  return arc(px + pr, py + pr, Math.PI, s);
+}
+const slotPos = (i, ahead = 0) => ((S.offset + ahead + i / S.slots.length) % 1) * geo.L;
+/* 손으로 그린 듯한 작은 그림 (이모지 대신) */
+const SVG_CHECK = `<svg viewBox="0 0 24 24"><path d="M4.5 12.8c1.8 1.6 3.3 3.3 4.6 5.2 2.6-4.6 6-8.6 10.4-11.6"/></svg>`;
+const SVG_STOOL = `<svg viewBox="0 0 32 32"><path d="M7 11.5c5.6-1.4 12.2-1.3 18 .1M7.4 11.6c-.3 1.6 0 2.6 1 3.1 4.6 1.2 10.2 1.2 14.6.1 1-.5 1.3-1.6 1-3.2M10 15l-2 12M22 15l2 12M16 15.6v11.6M9 21.6c4.6.7 9.4.7 14 0"/></svg>`;
+/* 줄바꿈 다듬기: 의존 명사(수, 것, 때, 거, 뿐, 줄)와 보조 표현(않는, 못하는, 따라, 위해, 대해)은 앞말과,
+   한 글자 낱말(언, 된, 컵…)은 뒷말과 같은 줄에 */
+const glue = s => String(s)
+  .replace(/ (?=(않|못하|따라|위해|대해))/g, " ")
+  .replace(/ (?=(수|것|때|거|뿐|줄)(?=[ .,!?이가을를은는도예]|$))/g, " ")
+  .replace(/(^|\s)([가-힣]) (?=[가-힣])/g,"$1$2 ");
+const cdist = (p, q) => { const d = Math.abs(p - q) % geo.L; return Math.min(d, geo.L - d); };
+
+/* ---------- 그리기 ---------- */
+function renderSeats() {
+  const st = $("#stage");
+  st.querySelectorAll(".seat").forEach(e => e.remove());
+  if (!S || !geo) return;
+  SEATS.forEach((cls, k) => {
+    const el = document.createElement("div");
+    el.className = "seat " + cls; el.id = "seat" + k;
+    const [x, y] = geo.seatXY[k];
+    el.style.left = x - 30 + "px"; el.style.top = y - 30 + "px";
+    st.appendChild(el); renderSeat(k);
+  });
+}
+function renderSeat(k) {
+  const el = $("#seat" + k); if (!el) return;
+  const s = S.seats[k];
+  el.classList.toggle("empty", !s); el.classList.toggle("done", !!s?.done);
+  if (!s) { el.innerHTML = `<div class="av">${SVG_STOOL}</div>`; return; }
+  const c = cat(s.c), icon = c.icon || c.items[0].icon;
+  el.innerHTML = `<div class="av">${art(theme.customers[s.av])}</div>
+    <div class="bub" style="--cc:${esc(c.color || "var(--accent)")}"><span class="ic">${s.done ? SVG_CHECK : art(icon)}</span><span class="nm">${esc(c.name)}</span>
+    <span class="ct"><span class="bar"><i style="width:${s.got / s.need * 100}%"></i></span>${s.got}/${s.need}</span></div>`;
+}
+function renderCols() {
+  const box = $("#cols"); box.style.setProperty("--n", S.cols.length);
+  box.innerHTML = S.cols.map((col, k) => `<button class="col" data-k="${k}" aria-label="${k + 1}번 선반${col.length ? ", 맨 위 " + esc(itemOf(col[0]).name) : ", 비었음"}">${
+    col.slice(0, 8).map(it => `<div class="it">${tokHTML(it)}${theme.colorTokensByCategory ? "" : `<span class="lb">${esc(itemOf(it).name)}</span>`}</div>`).join("")}</button>`).join("");
+}
+function renderHud() {
+  $("#pBar").style.width = (S.delivered / S.total * 100) + "%";
+  $("#pTxt").textContent = `배달 ${S.delivered}/${S.total}`;
+  const n = S.slots.filter(Boolean).length, cap = $("#cap");
+  const full = n >= S.slots.length;
+  cap.textContent = full ? `레일이 꽉 찼어요 · ${Math.max(1, Math.ceil(DANGER - S.danger))}초` : `레일 ${n}/${S.slots.length}`;
+  cap.classList.toggle("full", n >= S.slots.length - 2);
+  $("#belt").classList.toggle("warn", full);
+  $("#say").innerHTML = glue(S.say).split("\n").map(l => `<span>${esc(l)}</span>`).join("");
+}
+function renderAll() { renderCols(); renderSeats(); renderHud(); drawRail(); }
+function drawRail() {
+  if (!S || !geo) return;
+  const rail = $("#rail"), live = new Set();
+  S.slots.forEach((it, i) => {
+    if (!it) return; live.add(it.u);
+    let el = toks.get(it.u);
+    if (!el) { rail.insertAdjacentHTML("beforeend", tokHTML(it, it.fresh ? "new" : "")); el = rail.lastElementChild; toks.set(it.u, el); delete it.fresh; }
+    const [x, y] = at(slotPos(i));
+    el.style.setProperty("--t", geo.t + "px");
+    el.style.transform = `translate(${x - geo.t / 2}px,${y - geo.t / 2}px)`;
+  });
+  toks.forEach((el, u) => { if (!live.has(u)) { el.remove(); toks.delete(u); } });
+}
+function fly(it, from, to, size, ms = 360) {
+  const el = document.createElement("div"); el.innerHTML = tokHTML(it); const tk = el.firstChild;
+  tk.style.setProperty("--t", size + "px"); $("#fx").appendChild(tk);
+  const kf = [{ transform: `translate(${from[0] - size / 2}px,${from[1] - size / 2}px)` }, { transform: `translate(${to[0] - size / 2}px,${to[1] - size / 2}px) scale(.8)` }];
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) ms = 1;
+  tk.animate(kf, { duration: ms, easing: "cubic-bezier(.3,.7,.4,1)", fill: "forwards" }).onfinish = () => tk.remove();
+}
+const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const stageXY = ([x, y]) => { const r = $("#stage").getBoundingClientRect(); return [r.left + x, r.top + y]; };
+
+/* ---------- 조작 ---------- */
+function tapCol(k) {
+  if (!S || S.status !== "play") return;
+  const col = S.cols[k], btn = document.querySelector(`.col[data-k="${k}"]`);
+  const bump = el => { el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); };
+  if (!col.length) return bump(btn);
+  let best = -1, bd = Infinity;
+  S.slots.forEach((it, i) => { if (!it) { const d = cdist(slotPos(i), geo.entry); if (d < bd) { bd = d; best = i; } } });
+  if (best < 0) { S.say = "레일이 가득 찼어요. 손님이 가져갈 때까지 기다려요."; renderHud(); return bump($("#belt")); }
+  const it = col.shift(); it.fresh = true;
+  const from = center(btn.querySelector(".tok"));
+  S.slots[best] = it;
+  fly(it, from, stageXY(at(slotPos(best, DIFFS[S.diff].speed * 0.36))), geo.t);
+  renderCols(); renderHud();
+}
+function deliver(i, k) {
+  const it = S.slots[i], s = S.seats[k];
+  const from = stageXY(at(slotPos(i)));
+  S.slots[i] = null; s.got++; S.delivered++;
+  fly(it, from, center($(`#seat${k} .av`)), geo.t, 260);
+  const info = itemOf(it);
+  if (!theme.colorTokensByCategory) S.say = info.fact ? `${info.name} → ${cat(it.c).name}\n${info.fact}` : `${info.name} → ${cat(it.c).name}`;
+  if (s.got >= s.need) { s.done = true; s.wait = 0.9; if (theme.colorTokensByCategory) S.say = "주문 완료"; }
+  const el = $("#seat" + k); el.classList.remove("got"); void el.offsetWidth; el.classList.add("got");
+  renderSeat(k); renderHud();
+}
+function step(dt) {
+  const d = DIFFS[S.diff];
+  S.offset = (S.offset + d.speed * dt) % 1;
+  S.slots.forEach((it, i) => {
+    if (!it) return;
+    const p = slotPos(i);
+    for (let k = 0; k < 4; k++) {
+      const s = S.seats[k];
+      if (s && !s.done && s.c === it.c && cdist(p, geo.q[k]) < geo.sp * 0.5) { deliver(i, k); break; }
+    }
+  });
+  S.seats.forEach((s, k) => {
+    if (s && s.done && (s.wait -= dt) <= 0) {
+      S.seats[k] = S.queue.length ? mkSeat(S.queue.shift(), S.av++ % theme.customers.length) : null;
+      renderSeat(k);
+    }
+  });
+  if (S.delivered >= S.total) { if ((S.endIn += dt) > 0.8) finish(true); return; }
+  // 레일이 가득 찬 채로 DANGER초가 지나면 실패
+  const full = S.slots.every(Boolean), before = Math.ceil(DANGER - S.danger);
+  S.danger = full ? S.danger + dt : 0;
+  if (S.danger >= DANGER) return finish(false);
+  if (Math.ceil(DANGER - S.danger) !== before) renderHud();
+}
+function finish(win) {
+  S.status = win ? "win" : "lose";
+  S.say = win ? theme.host.win : theme.host.lose; renderHud();
+  $("#eIc").innerHTML = art(theme.host.icon); $("#eIc").classList.toggle("win", win);
+  $("#eT").textContent = win ? theme.host.win : theme.host.lose;
+  $("#eP").textContent = glue(win ? `${DIFFS[S.diff].label} 난이도에서 ${S.total}개를 모두 배달했어요.` : `${S.total}개 중 ${S.delivered}개를 배달했어요. 아무도 원하지 않는 것을 먼저 올리면 레일이 막혀요. 손님 주문을 보고 순서를 골라 보세요.`);
+  $("#end").hidden = false;
+}
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+  if (S && S.status === "play" && $("#menu").hidden) step(dt);
+  drawRail();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 메뉴 ---------- */
+function renderMenu() {
+  if (!pick.themeId) pick.themeId = S?.themeId || T.list[0].id;
+  $("#thList").innerHTML = T.list.map(t => `<button class="th" data-id="${esc(t.id)}" aria-pressed="${t.id === pick.themeId}"><span class="e">${art(t.icon || t.categories[0].items[0].icon)}</span><span>${esc(t.name)}${t.custom ? " (내 테마)" : ""}<small>${esc(t.description || t.categories.map(c => c.name).join(", "))}</small></span></button>`).join("");
+  $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`).join("");
+}
+function openMenu() { renderMenu(); $("#end").hidden = true; $("#menu").hidden = false; }
+$("#thList").addEventListener("click", e => { const b = e.target.closest(".th"); if (b) { pick.themeId = b.dataset.id; applyTheme(T.get(pick.themeId)); renderMenu(); } });
+$("#dfList").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick.diff = b.dataset.d; renderMenu(); } });
+$("#bStart").addEventListener("click", () => { $("#menu").hidden = true; newGame(pick.themeId, pick.diff); });
+$("#bMenu").addEventListener("click", openMenu);
+$("#bRe").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
+$("#bAgain").addEventListener("click", () => { $("#end").hidden = true; newGame(S.themeId, S.diff); });
+$("#bTheme").addEventListener("click", openMenu);
+$("#cols").addEventListener("click", e => { const b = e.target.closest(".col"); if (b) tapCol(+b.dataset.k); });
+$("#bLoad").addEventListener("click", () => {
+  const m = $("#imsg");
+  try {
+    const t = normTheme(JSON.parse($("#tjson").value)); t.custom = true; t.colorTokensByCategory = !!t.colorTokensByCategory;
+    T.register(t); saveCustom(); pick.themeId = t.id; applyTheme(t); renderMenu();
+    m.textContent = `'${t.name}' 테마를 불러왔어요. 시작하기를 누르세요.`;
+  } catch (err) { m.textContent = "불러오지 못했어요: " + err.message; }
+});
+$("#bCopy").addEventListener("click", () => {
+  const t = Object.assign({}, T.get(pick.themeId)); delete t.custom;
+  const txt = JSON.stringify(t, null, 2), ta = $("#tjson"); ta.value = txt;
+  const ok = () => $("#imsg").textContent = "복사했어요. 아래 칸에도 넣어 두었으니 고쳐서 불러오면 돼요.";
+  try { navigator.clipboard.writeText(txt).then(ok, () => { ta.select(); $("#imsg").textContent = "아래 칸에 넣어 두었어요. 직접 복사해 주세요."; }); } catch (e) { ta.select(); }
+});
+const ro = new ResizeObserver(() => { if (S) { layout(); drawRail(); } });
+ro.observe($("#stage"));
+
+/* ---------- 시작 ---------- */
+T.list.forEach(normTheme);
+loadCustom();
+function start(saved) {
+  const snap = saved && saved.S;
+  if (snap && snap.status === "play" && T.list.some(t => t.id === snap.themeId)) {
+    S = snap; S.danger = S.danger || 0; applyTheme(T.get(S.themeId)); uid = Math.max(uid, ...S.slots.concat(...S.cols).filter(Boolean).map(i => i.u + 1), 1);
+    layout(); renderAll();
+  } else {
+    newGame(T.list[0].id, "normal"); openMenu();
+  }
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(() => ({ S }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
