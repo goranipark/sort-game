@@ -32,6 +32,8 @@ try { rooms = (JSON.parse(localStorage.getItem(LS)) || []).filter(r => r && ROOM
 const saveRooms = () => { try { localStorage.setItem(LS, JSON.stringify(rooms)); } catch (e) {} };
 const kidLink = code => new URL("./?room=" + encodeURIComponent(code), location.href).href;
 const adminLink = r => new URL("teacher.html#" + new URLSearchParams({ room: r.code, key: r.key }), location.href).href;
+// 화면과 인쇄물에는 한글이 그대로 보이게 (%ED%95… 대신). 복사와 QR 코드에는 원래 주소를 씁니다
+const showLink = code => { try { return decodeURI(kidLink(code)); } catch (e) { return kidLink(code); } };
 const qrURL = (text, cell) => { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createDataURL(cell, cell * 2); };
 
 if (!CONFIG || !CONFIG.apiKey) { $("#newMsg").textContent = "Firebase 설정(firebase-config.js)이 없어요."; $("#bMake").disabled = true; return; }
@@ -112,7 +114,7 @@ function renderRooms() {
     <div class="info">
       <div class="lb">${esc(r.label)}${r.open ? "" : "<small>닫힘</small>"}</div>
       <div class="code">${esc(r.code)}</div>
-      <div class="link">${esc(kidLink(r.code))}</div>
+      <div class="link">${esc(showLink(r.code))}</div>
       <div class="act">
         <button class="sm" data-act="board" data-code="${esc(r.code)}">순위</button>
         <button class="sm" data-act="copy" data-code="${esc(r.code)}">아이들 링크 복사</button>
@@ -158,7 +160,7 @@ function printRooms(list) {
       <li>별명을 고르고 <b>참여하기</b>를 눌러요.</li>
       <li>주소로 들어오지 못했다면 ☰ 메뉴 → 학급 순위 <b>참여하기</b>에서 위의 코드를 넣어요.</li>
     </ol>
-    <div class="url">${esc(kidLink(r.code))}</div></div>`).join("");
+    <div class="url">${esc(showLink(r.code))}</div></div>`).join("");
   setTimeout(() => window.print(), 50);
 }
 
