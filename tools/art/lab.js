@@ -17,7 +17,7 @@ module.exports = {
     whale:     { kind: "object", subject: "a blue whale with a small water spout" },
     bat:       { kind: "object", subject: "a small brown bat with spread wings" },
     dolphin:   { kind: "object", subject: "a grey dolphin jumping" },
-    elephant:  { kind: "object", subject: "a grey elephant, full body, side view" },
+    elephant:  { kind: "object", subject: "ONE cute chubby cartoon baby elephant, grey, with exactly one head, one trunk and two small tusks, big round ears, small friendly eye and a gentle smile, full body seen from the side, facing right, standing on four short legs. Only one animal, no second head or face" },
     hedgehog:  { kind: "object", subject: "a hedgehog, full body, side view" },
     penguin:   { kind: "object", subject: "a penguin standing" },
     owl:       { kind: "object", subject: "a brown owl perched" },
