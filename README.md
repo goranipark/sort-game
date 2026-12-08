@@ -58,7 +58,7 @@
 
 - 참여하지 않으면 서버에 아무것도 올라가지 않습니다. 고른 테마, 난이도, 소리 설정만 기기에 남습니다.
 - 참여하면 별명, 테마, 난이도, 성공률, 시간, 최고 연속, 별, 날짜가 학급 코드 아래에 저장됩니다. 이름, 학번, 기기 정보는 저장하지 않습니다.
-- 기록은 학급 코드를 아는 사람만 볼 수 있고 **60일 뒤 자동으로 지워집니다.** 담당 선생님은 언제든 지울 수 있습니다.
+- 기록은 학급 코드를 아는 사람만 볼 수 있습니다. 자동으로 지워지지는 않으며, 담당 선생님이 선생님 페이지에서 언제든 지울 수 있습니다.
 - 선생님은 Google 계정으로 로그인하며, 반에는 계정의 고유 번호(uid)만 주인으로 저장됩니다. 이메일과 이름은 저장하지 않습니다.
 - 인터넷이 끊긴 채 끝난 판은 기기에 두었다가 연결되면 올립니다. 서버가 하루 무료 사용 한도를 넘으면 "오늘은 순위 서버가 쉬는 중"이라고 알려 주고, 다음 날 올립니다.
 - 문의는 [GitHub 이슈](https://github.com/goranipark/sort-game/issues)로 남겨 주세요.
@@ -94,7 +94,7 @@ node tools/sim-difficulty.js 300   # 난이도별 이기는 비율 시뮬레이�
 node tools/build-library.js        # 편집기 그림 모음 다시 만들기
 node tools/build-sw.js             # 올리기 전에: 오프라인 저장 목록과 버전
 node tools/build-rules.js          # 별명 목록을 바꿨을 때: Firestore 보안 규칙과 색인 다시 만들기
-firebase deploy --only firestore   # 보안 규칙, 색인, 60일 자동 삭제(TTL) 올리기 (프로젝트 rail-puzzle-gorani, 서울)
+firebase deploy --only firestore   # 보안 규칙과 색인 올리기 (프로젝트 rail-puzzle-gorani, 서울)
 ```
 
 순위 데이터는 `rooms/{학급코드}`(반, 주인 uid, 열림 여부)와 그 아래 `best/{날짜|테마|난이도|별명}`(아이마다 하루 최고 기록 하나)입니다. 테마 이름표는 `테마id_지문`이고, 지문은 판에 영향을 주는 내용으로 `game.js`의 `rankKey`가 만듭니다. 선생님 로그인을 쓰려면 Firebase 콘솔 → Authentication에서 Google 로그인을 켜고, 승인된 도메인에 `goranipark.github.io`가 있어야 합니다. `teacher.html`은 오프라인 저장 목록에 넣지 않습니다.

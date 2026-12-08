@@ -79,7 +79,7 @@ service cloud.firestore {
         && d.dayKey is string && d.dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.weekKey is string && d.weekKey.matches('^W[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.createdAt == request.time                             // 서버 시각만 받습니다
-        // 60일 뒤 자동으로 지워집니다 (TTL). 기기 시계가 조금 틀려도 되게 하루 여유를 둡니다
+        // 60일 뒤 시각. 무료 요금제에서는 TTL을 켤 수 없어 지금은 표시만 합니다 (요금제를 바꾸면 expireAt TTL을 켜면 됨)
         && d.expireAt is timestamp
         && d.expireAt > request.time + duration.value(59, 'd')
         && d.expireAt < request.time + duration.value(61, 'd');
@@ -89,11 +89,10 @@ service cloud.firestore {
 `;
 fs.writeFileSync(path.join(ROOT, "firestore.rules"), rules);
 
-// 아이들 순위표 질의(테마, 난이도, 날짜 또는 주, 점수 순)에 필요한 색인과 60일 자동 삭제(TTL)
+// 아이들 순위표 질의(테마, 난이도, 날짜 또는 주, 점수 순)에 필요한 색인
 const idx = k => ({ collectionGroup: "best", queryScope: "COLLECTION", fields: [
   { fieldPath: "theme", order: "ASCENDING" }, { fieldPath: "diff", order: "ASCENDING" },
   { fieldPath: k, order: "ASCENDING" }, { fieldPath: "score", order: "DESCENDING" }] });
-const ttl = { collectionGroup: "best", fieldPath: "expireAt", ttl: true, indexes: [] };
 fs.writeFileSync(path.join(ROOT, "firestore.indexes.json"),
-  JSON.stringify({ indexes: [idx("dayKey"), idx("weekKey")], fieldOverrides: [ttl] }, null, 2) + "\n");
+  JSON.stringify({ indexes: [idx("dayKey"), idx("weekKey")], fieldOverrides: [] }, null, 2) + "\n");
 console.log("firestore.rules, firestore.indexes.json · 별명", N.a.length * N.b.length * N.c.length, "가지");
