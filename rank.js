@@ -60,12 +60,13 @@ async function roomInfo(code) {
   return { state: v.open ? "ok" : "closed", label: v.label };
 }
 let verifying = null;
-function verify() {
-  if (!me || me.ok || !online || verifying) return verifying || Promise.resolve();
+// force: 이미 확인한 반도 다시 봅니다 (선생님이 그 사이 반을 닫았을 수 있음)
+function verify(force) {
+  if (!me || (me.ok && !force) || !online || verifying) return verifying || Promise.resolve();
   const m = me;
   verifying = roomInfo(m.room).then(r => {
     if (me !== m) return;
-    if (r.state === "ok") { me.ok = true; me.label = r.label; delete me.bad; } else me.bad = r.state;
+    if (r.state === "ok") { me.ok = true; me.label = r.label; delete me.bad; } else { me.ok = false; me.bad = r.state; }
     saveMe(); renderRow();
   }).catch(() => {}).finally(() => { verifying = null; });
   return verifying;
@@ -242,10 +243,21 @@ window.Rank = {
       try { t = await myToday(theme, res.diff); } catch (err) {}
       if (outcome[p.id] === "sent") msg(t ? `학급 순위에 올렸어요. 오늘 ${t.rank}위예요.` : "학급 순위에 올렸어요.");
       else if (t && t.score >= data.score) msg(`오늘 더 좋은 기록이 이미 올라가 있어요. 오늘 ${t.rank}위예요.`);
-      else msg("학급 순위에 올리지 못했어요. 선생님께 반이 열려 있는지 여쭤 보세요.");
+      else {
+        await verify(true);
+        msg(me && me.bad === "closed" ? "선생님이 이 반을 닫아서 순위에 올라가지 않았어요." : "학급 순위에 올리지 못했어요. 선생님께 반이 열려 있는지 여쭤 보세요.");
+      }
     });
   }
 };
 renderRow();
-if (me) setTimeout(() => verify().then(flush), 3000);
+/* 선생님이 나눠 준 링크(index.html?room=코드)로 들어오면 코드를 넣은 참여 창을 바로 엽니다.
+   game.js 가 주소의 ?뒷부분을 지우기 전에 읽어야 해서 여기(rank.js가 먼저 실행)에서 합니다. */
+{
+  const q = cleanRoom(new URLSearchParams(location.search).get("room"));
+  if (q && ROOM_RE.test(q) && !(me && me.room === q && !me.bad)) {
+    setTimeout(() => { openJoin(); $("#jRoom").value = q; $("#jMsg").textContent = "선생님이 보낸 반 링크예요. 별명을 고르고 참여하기를 누르세요."; }, 0);
+  }
+}
+if (me) setTimeout(() => verify(true).then(flush), 3000);
 })();

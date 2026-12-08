@@ -5,22 +5,46 @@ rules_version = '2';
 //   node tools/build-rules.js
 //   firebase deploy --only firestore --project rail-puzzle-gorani
 //
-// rooms/{학급코드}            선생님이 Google 로그인으로 만든 반. 주인(owner)만 닫고 열 수 있습니다.
-// rooms/{학급코드}/best/{id}  아이 한 명의 하루 최고 기록. id = 날짜|테마|난이도|별명
-//                             더 좋은 기록일 때만 덮어쓰고, 지우기는 그 반 선생님만 합니다.
+// 로그인이 없습니다. 반을 만들 때 선생님 기기에 '관리 열쇠'(무작위 24자)를 하나 만들어 둡니다.
+// rooms/{학급코드}              반 이름(label)과 열림 여부. 누구나 코드로 확인할 수 있습니다.
+// rooms/{학급코드}/keys/{열쇠}  열쇠가 문서 이름입니다. 아무도 읽을 수 없고, 반을 만드는 그 순간에만 생깁니다.
+// rooms/{학급코드}/proof/p      관리할 때 같은 묶음(batch)에 열쇠를 적어 보냅니다. 아무도 읽을 수 없습니다.
+//                               규칙은 열쇠가 맞고 '바로 이 요청'에서 쓰였는지(at == request.time) 확인합니다.
+// rooms/{학급코드}/best/{id}    아이 한 명의 하루 최고 기록. id = 날짜|테마|난이도|별명
+//                               더 좋은 기록일 때만 덮어쓰고, 지우기와 반 닫기는 열쇠가 있어야 합니다.
 // 학급 코드를 아는 사람만 그 반 기록을 읽고 쓸 수 있습니다 (모든 반을 한꺼번에 묻는 질의는 막힘).
 service cloud.firestore {
   match /databases/{database}/documents {
 
     match /rooms/{room} {
-      // 코드를 넣은 아이가 반이 있는지 확인합니다. 반 목록은 주인 선생님만 봅니다
+      // 코드를 넣은 아이가 반이 있는지 확인합니다. 반 목록은 아무도 볼 수 없습니다
       allow get: if true;
-      allow list: if signedIn() && resource.data.owner == request.auth.uid;
-      allow create: if signedIn() && validRoom(room, request.resource.data);
-      allow update: if signedIn() && resource.data.owner == request.auth.uid
+      allow list: if false;
+      allow create: if validRoom(room, request.resource.data);
+      allow update: if admin(room)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
         && request.resource.data.open is bool;
       allow delete: if false;
+
+      match /keys/{key} {
+        allow read: if false;
+        // 반을 새로 만드는 묶음 안에서만 열쇠를 만들 수 있습니다 (남의 반에 열쇠를 더하지 못하게)
+        allow create: if key.matches('^[a-z0-9]{24}$')
+          && !exists(/databases/$(database)/documents/rooms/$(room))
+          && getAfter(/databases/$(database)/documents/rooms/$(room)).data.createdAt == request.time
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+
+      match /proof/{p} {
+        allow read: if false;
+        allow create, update: if p == 'p'
+          && request.resource.data.keys().hasOnly(['key', 'at'])
+          && request.resource.data.key is string && request.resource.data.key.matches('^[a-z0-9]{24}$')
+          && exists(/databases/$(database)/documents/rooms/$(room)/keys/$(request.resource.data.key))
+          && request.resource.data.at == request.time;
+        allow delete: if false;
+      }
 
       match /best/{id} {
         allow get, list: if true;
@@ -28,7 +52,7 @@ service cloud.firestore {
         // 같은 날 더 좋은 기록일 때만 바꿉니다
         allow update: if roomOpen(room) && validScore(request.resource.data) && id == bestId(request.resource.data)
           && request.resource.data.score > resource.data.score;
-        allow delete: if signedIn() && get(/databases/$(database)/documents/rooms/$(room)).data.owner == request.auth.uid;
+        allow delete: if admin(room);
       }
     }
 
@@ -37,15 +61,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    function signedIn() { return request.auth != null; }
+    // 같은 묶음에서 열쇠가 맞는 proof/p 를 방금 썼는지
+    function admin(room) {
+      return getAfter(/databases/$(database)/documents/rooms/$(room)/proof/p).data.at == request.time;
+    }
     function roomOpen(room) { return get(/databases/$(database)/documents/rooms/$(room)).data.open == true; }
     function bestId(d) { return d.dayKey + '|' + d.theme + '|' + d.diff + '|' + d.nickname; }
 
     function validRoom(room, d) {
       return room.matches('^[a-z0-9가-힣][a-z0-9가-힣-]{0,18}[a-z0-9가-힣]$')
-        && d.keys().hasOnly(['owner', 'label', 'open', 'createdAt'])
-        && d.keys().hasAll(['owner', 'label', 'open', 'createdAt'])
-        && d.owner == request.auth.uid
+        && d.keys().hasOnly(['label', 'open', 'createdAt'])
+        && d.keys().hasAll(['label', 'open', 'createdAt'])
         && d.label is string && d.label.matches('^[A-Za-z0-9가-힣 ]{1,30}$')
         && d.open == true
         && d.createdAt == request.time;
