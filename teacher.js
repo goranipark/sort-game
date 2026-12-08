@@ -213,6 +213,8 @@ $("#bd").addEventListener("click", async e => {
 addEventListener("hashchange", takeLink);
 /* ---------- 시작: 서버에서 반 이름과 열림 여부를 새로 받아 옵니다 ---------- */
 renderRooms();
+// 처음 온 선생님(이 브라우저에 반이 없음)에게는 사용법을 펼쳐 보여 줍니다
+if (!rooms.length && !location.hash) $("#guide").open = true;
 takeLink().then(async () => {
   if (!rooms.length) return;
   try {
