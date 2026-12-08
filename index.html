@@ -158,6 +158,10 @@ img.art{display:block;width:84%;height:84%;object-fit:contain;pointer-events:non
 .rk-me span{flex:1;font:var(--fs-s)/1.4 "Gowun Dodum",sans-serif}
 .rk-me span b{font:var(--fs-m) "Jua",sans-serif;font-weight:400}
 .rk small{display:block;margin-top:4px;font:var(--fs-xs)/1.5 "Gowun Dodum",sans-serif;opacity:.75}
+.rk-me small.code{display:inline;margin:0 0 0 4px;font:var(--fs-xs) "Gowun Dodum",sans-serif}
+.priv{font:var(--fs-s)/1.6 "Gowun Dodum",sans-serif;margin:0 0 16px;padding-left:20px}
+.priv li{margin-bottom:4px}
+.more{flex-wrap:wrap;gap:4px}
 .fld{display:grid;gap:4px;margin:0 0 12px;font-size:var(--fs-s)}
 .fld input{min-height:44px;padding:8px 12px;font:var(--fs-m) "Gowun Dodum",sans-serif;color:var(--ink);background:#fff;border:var(--thin) solid color-mix(in srgb,var(--ink) 35%,transparent);border-radius:var(--r-ctl);user-select:text}
 .fld input:focus{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);border-color:var(--ink)}
@@ -213,14 +217,14 @@ window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.i
       <div class="seg" id="dfList"></div>
       <div class="rk" id="rk"></div>
       <button class="go" id="bStart">시작하기</button>
-      <div class="more"><a class="sm" id="bEdit" href="editor.html">테마 만들기</a></div>
+      <div class="more"><a class="sm" id="bEdit" href="editor.html">테마 만들기</a><a class="sm" href="teacher.html">선생님 (반 만들기)</a><button class="sm" data-rank="priv">개인 정보</button></div>
     </div>
   </div>
   <div class="ov" id="join" hidden>
     <div class="card">
       <h2>학급 순위 참여</h2>
-      <p>선생님이 알려 준 학급 코드를 넣고 별명을 고르세요. 서버에는 별명과 기록만 저장되고, 이름은 저장되지 않아요.</p>
-      <label class="fld">학급 코드<input type="text" id="jRoom" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 5-2반"></label>
+      <p>선생님이 알려 준 학급 코드를 넣고 별명을 고르세요. 서버에는 별명과 기록만 저장되고, 이름은 저장되지 않아요. 기록은 60일 뒤 저절로 지워져요.</p>
+      <label class="fld">학급 코드<input type="text" id="jRoom" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="예: 한빛-5-2-k7q"></label>
       <div class="fld">내 별명<div class="nick"><b id="jNick"></b><button class="sm" type="button" data-rank="reroll">다른 별명</button></div></div>
       <p id="jMsg" class="rk-msg" role="status"></p>
       <div class="row"><button class="go" data-rank="ok">참여하기</button><button class="go alt" data-rank="cancel">취소</button></div>
@@ -234,8 +238,21 @@ window.GameThemes={list:[],register(t){const i=this.list.findIndex(x=>x.id===t.i
       <div class="seg seg2" id="bdTabs"><button data-p="day" aria-pressed="true">오늘</button><button data-p="week" aria-pressed="false">이번 주</button></div>
       <ol class="lb" id="bdList"></ol>
       <p id="bdMsg" class="rk-msg" role="status"></p>
-      <p class="sub">첫 바퀴 성공률이 높은 순, 같으면 빨리 끝낸 순이에요.</p>
+      <p class="sub">첫 바퀴 성공률이 높은 순, 같으면 빨리 끝낸 순이에요. 나와 같은 별명이 보이면 바꾸기를 눌러 다른 별명을 골라 주세요.</p>
       <button class="go" data-rank="close">닫기</button>
+    </div>
+  </div>
+  <div class="ov" id="priv" hidden>
+    <div class="card">
+      <h2>개인 정보 안내</h2>
+      <ul class="priv">
+        <li>학급 순위에 참여하지 않으면 서버에 아무것도 올라가지 않아요. 고른 테마, 난이도, 소리 설정만 이 기기에 남아요.</li>
+        <li>참여하면 별명, 테마, 난이도, 성공률, 시간, 최고 연속, 별, 날짜가 올라가요. 이름, 학번, 기기 정보는 올라가지 않아요.</li>
+        <li>별명은 정해진 낱말로만 만들어져서 실명이 들어가지 않아요.</li>
+        <li>기록은 학급 코드를 아는 사람만 볼 수 있고, 60일 뒤 저절로 지워져요. 담당 선생님은 언제든 지울 수 있어요.</li>
+        <li>선생님은 반을 만들 때 Google 계정으로 로그인해요. 반에는 선생님 계정의 고유 번호만 주인으로 저장돼요.</li>
+      </ul>
+      <button class="go" data-rank="privClose">닫기</button>
     </div>
   </div>
   <div class="ov" id="end" hidden>

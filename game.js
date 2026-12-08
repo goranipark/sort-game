@@ -330,8 +330,24 @@ function renderMenu() {
   if (window.Rank) window.Rank.renderRow();
   $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`).join("");
 }
+/* 학급 순위에서 쓰는 테마 이름표: 테마 id + 판에 영향을 주는 내용의 지문.
+   방식, 분류, 그림과 그 순서가 같아야 같은 판이 나오므로, 이것이 바뀌면 순위도 새로 시작합니다.
+   이름, 설명, 한 줄 설명, 손님 그림은 판과 상관없어 지문에 넣지 않습니다. */
+const hash36 = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ h1 >>> 16, 2246822507) ^ Math.imul(h2 ^ h2 >>> 13, 3266489909);
+  h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507) ^ Math.imul(h1 ^ h1 >>> 13, 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36).padStart(7, "0").slice(-7); };
+function rankKey(id) {
+  const t = T.get(id);
+  const fp = JSON.stringify([t.need, t.columns, !!t.colorTokensByCategory,
+    t.categories.map(c => [c.id, c.color || "", c.items.map(i => [i.icon, i.color || ""])])]);
+  // 서버가 받지 않는 글자는 바꿔 씁니다 (예전 'custom-이름 있는' 테마)
+  return (String(t.id).replace(/[^A-Za-z0-9가-힣_-]/g, "_").slice(0, 40) || "theme") + "_" + hash36(fp);
+}
 /* rank.js(학급 순위)가 쓰는 창구 */
 window.RailGame = {
+  rankKey,
   ctx: () => S && S.status !== "play" || !$("#menu").hidden ? { themeId: T.get(pick.themeId).id, diff: pick.diff } : { themeId: S.themeId, diff: S.diff },
   themeName: id => T.get(id).name, diffLabel: d => (DIFFS[d] || {}).label || d,
   refresh: () => renderMenu()

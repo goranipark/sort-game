@@ -1,13 +1,9 @@
 {
   "indexes": [
     {
-      "collectionGroup": "scores",
+      "collectionGroup": "best",
       "queryScope": "COLLECTION",
       "fields": [
-        {
-          "fieldPath": "room",
-          "order": "ASCENDING"
-        },
         {
           "fieldPath": "theme",
           "order": "ASCENDING"
@@ -27,13 +23,9 @@
       ]
     },
     {
-      "collectionGroup": "scores",
+      "collectionGroup": "best",
       "queryScope": "COLLECTION",
       "fields": [
-        {
-          "fieldPath": "room",
-          "order": "ASCENDING"
-        },
         {
           "fieldPath": "theme",
           "order": "ASCENDING"
@@ -53,5 +45,12 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "best",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
 }
