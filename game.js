@@ -21,6 +21,11 @@ let S = null, theme = null, geo = null, uid = 1, last = 0;
 /* 마지막으로 고른 테마와 단계는 이 브라우저에만 기억합니다 (개인 정보는 저장하지 않음) */
 const LS_PICK = "railPuzzle.pick";
 let pick = (() => { try { const p = JSON.parse(localStorage.getItem(LS_PICK)); if (p && DIFFS[p.diff]) return { themeId: p.themeId || null, diff: p.diff }; } catch (e) {} return { themeId: null, diff: "easy" }; })();
+/* 난이도 열기: 연습과 쉬움은 처음부터, 그다음은 바로 앞 난이도를 한 번 이기면 열립니다 (모든 테마 공통, 이 브라우저에만 저장) */
+const LS_OPEN = "railPuzzle.open", ORDER = Object.keys(DIFFS);
+let opened = (() => { try { const n = parseInt(localStorage.getItem(LS_OPEN), 10); return n >= 1 ? Math.min(n, ORDER.length - 1) : 1; } catch (e) { return 1; } })();
+const isOpen = k => ORDER.indexOf(k) <= opened;
+if (!isOpen(pick.diff)) pick.diff = "easy";
 const savePick = () => { try { localStorage.setItem(LS_PICK, JSON.stringify(pick)); } catch (e) {} };
 const toks = new Map();
 
@@ -168,6 +173,7 @@ function at(s) {
 const slotPos = (i, ahead = 0) => ((S.offset + ahead + i / S.slots.length) % 1) * geo.L;
 /* 손으로 그린 듯한 작은 그림 (이모지 대신) */
 const SVG_CHECK = `<svg viewBox="0 0 24 24"><path d="M4.5 12.8c1.8 1.6 3.3 3.3 4.6 5.2 2.6-4.6 6-8.6 10.4-11.6"/></svg>`;
+const SVG_LOCK = `<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg>`;
 const SVG_STOOL = `<svg viewBox="0 0 32 32"><path d="M7 11.5c5.6-1.4 12.2-1.3 18 .1M7.4 11.6c-.3 1.6 0 2.6 1 3.1 4.6 1.2 10.2 1.2 14.6.1 1-.5 1.3-1.6 1-3.2M10 15l-2 12M22 15l2 12M16 15.6v11.6M9 21.6c4.6.7 9.4.7 14 0"/></svg>`;
 /* 줄바꿈 다듬기: 의존 명사(수, 것, 때, 거, 뿐, 줄)와 보조 표현(않는, 못하는, 따라, 위해, 대해)은 앞말과,
    한 글자 낱말(언, 된, 컵…)은 뒷말과 같은 줄에 */
@@ -307,6 +313,13 @@ function finish(win) {
   const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   $("#eS").innerHTML = (win ? `<div class="stars" aria-label="별 ${stars}개">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></div>` : "")
     + `<dl><div><dt>바로 배달</dt><dd>${rate}%</dd></div><div><dt>걸린 시간</dt><dd>${mmss(sec)}</dd></div><div><dt>최고 연속</dt><dd>${S.maxCombo || 0}</dd></div></dl>`;
+  if (win) {
+    const nx = ORDER.indexOf(S.diff) + 1;
+    if (nx > opened && nx < ORDER.length) {
+      opened = nx; try { localStorage.setItem(LS_OPEN, String(opened)); } catch (e) {}
+      $("#eP").textContent += glue(` 이제 ${DIFFS[ORDER[nx]].label} 난이도가 열렸어요!`);
+    }
+  }
   $("#eR").textContent = "";
   const res = { win, rate, time: Math.round((S.time || 0) * 10), combo: S.maxCombo || 0, stars, total: S.total, themeId: S.themeId, diff: S.diff, seed: S.seed };
   if (window.Rank) window.Rank.onFinish(res);
@@ -328,7 +341,9 @@ function renderMenu() {
   b.textContent = sel.custom ? "이 테마 고치기" : "테마 만들기";
   b.href = sel.custom ? "editor.html?edit=" + encodeURIComponent(sel.id) : "editor.html";
   if (window.Rank) window.Rank.renderRow();
-  $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`).join("");
+  $("#dfList").innerHTML = Object.entries(DIFFS).map(([k, d]) => isOpen(k)
+    ? `<button data-d="${k}" aria-pressed="${k === pick.diff}">${d.label}</button>`
+    : `<button data-d="${k}" class="lock" aria-disabled="true" aria-label="${d.label} (잠김)"><span class="lk" aria-hidden="true">${SVG_LOCK}</span>${d.label}</button>`).join("");
 }
 /* 학급 순위에서 쓰는 테마 이름표: 테마 id + 판에 영향을 주는 내용의 지문.
    방식, 분류, 그림과 그 순서가 같아야 같은 판이 나오므로, 이것이 바뀌면 순위도 새로 시작합니다.
@@ -355,7 +370,11 @@ window.RailGame = {
 };
 function openMenu() { renderMenu(); $("#end").hidden = true; $("#menu").hidden = false; }
 $("#thList").addEventListener("click", e => { const b = e.target.closest(".th"); if (b) { pick.themeId = b.dataset.id; applyTheme(T.get(pick.themeId)); renderMenu(); } });
-$("#dfList").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { pick.diff = b.dataset.d; renderMenu(); } });
+$("#dfList").addEventListener("click", e => {
+  const b = e.target.closest("button"), m = $("#dfMsg"); if (!b) return;
+  if (!isOpen(b.dataset.d)) { const k = ORDER.indexOf(b.dataset.d); m.textContent = glue(`${DIFFS[ORDER[k - 1]].label} 난이도를 한 번 이기면 ${DIFFS[b.dataset.d].label}이 열려요.`); m.hidden = false; return; }
+  m.hidden = true; pick.diff = b.dataset.d; renderMenu();
+});
 $("#bStart").addEventListener("click", () => { $("#menu").hidden = true; savePick(); newGame(pick.themeId, pick.diff); });
 $("#bMenu").addEventListener("click", openMenu);
 $("#bSnd").addEventListener("click", () => { sndOn = !sndOn; try { localStorage.setItem(LS_SND, sndOn ? "on" : "off"); } catch (e) {} renderSnd(); if (sndOn) SND.give(); });
