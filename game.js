@@ -9,10 +9,10 @@ const art = v => { v = String(v ?? ""); return IMG.test(v) && !v.includes("..") 
 /* 다섯 단계. 수치는 tools/sim-difficulty.js 로 확인합니다 (아무거나 누르는 봇 / 주문을 보는 봇의 이긴 비율) */
 const DIFFS = {
   practice:  { label: "연습",   orders: 6,  cats: 3, rail: 16, speed: 0.07 },
-  easy:      { label: "쉬움",   orders: 8,  cats: 4, rail: 14, speed: 0.085 },
-  normal:    { label: "보통",   orders: 12, cats: 5, rail: 9,  speed: 0.1 },
-  hard:      { label: "어려움", orders: 16, cats: 5, rail: 7,  speed: 0.12 },
-  challenge: { label: "도전",   orders: 20, cats: 6, rail: 6,  speed: 0.14 }
+  easy:      { label: "쉬움",   orders: 8,  cats: 4, rail: 10, speed: 0.09 },
+  normal:    { label: "보통",   orders: 12, cats: 5, rail: 7,  speed: 0.11 },
+  hard:      { label: "어려움", orders: 16, cats: 5, rail: 6,  speed: 0.13 },
+  challenge: { label: "도전",   orders: 20, cats: 6, rail: 5,  speed: 0.15 }
 };
 const SEATS = ["t l", "t r", "b r", "b l"];
 const DANGER = 5;
@@ -340,7 +340,8 @@ const hash36 = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36).padStart(7, "0").slice(-7); };
 function rankKey(id) {
   const t = T.get(id);
-  const fp = JSON.stringify([t.need, t.columns, !!t.colorTokensByCategory,
+  // 난이도 설정(칸 수, 속도 등)이 바뀌면 순위표도 새로 시작합니다
+  const fp = JSON.stringify([Object.values(DIFFS).map(d => [d.orders, d.cats, d.rail, d.speed]), t.need, t.columns, !!t.colorTokensByCategory,
     t.categories.map(c => [c.id, c.color || "", c.items.map(i => [i.icon, i.color || ""])])]);
   // 서버가 받지 않는 글자는 바꿔 씁니다 (예전 'custom-이름 있는' 테마)
   return (String(t.id).replace(/[^A-Za-z0-9가-힣_-]/g, "_").slice(0, 40) || "theme") + "_" + hash36(fp);
