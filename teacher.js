@@ -192,7 +192,7 @@ function renderBoard() {
   });
   const gs = [...groups.values()].sort((a, b) => themeName(a.theme).localeCompare(themeName(b.theme), "ko") || DORDER.indexOf(a.diff) - DORDER.indexOf(b.diff));
   $("#bd").innerHTML = gs.map(g => `<h3>${esc(themeName(g.theme))} · ${esc(DIFF[g.diff] || g.diff)} <span class="note">${g.list.length}명</span></h3>
-    <table><thead><tr><th>#</th><th>별명</th><th>별</th><th class="r">성공률</th><th class="r">시간</th>${period === "week" ? "<th>날짜</th>" : ""}<th></th></tr></thead><tbody>
+    <table><thead><tr><th>#</th><th>별명</th><th>별</th><th class="r">바로 배달</th><th class="r">시간</th>${period === "week" ? "<th>날짜</th>" : ""}<th></th></tr></thead><tbody>
     ${g.list.map((v, i) => `<tr><td>${i + 1}</td><td>${esc(v.nickname)}</td><td class="st">${"★".repeat(v.stars)}</td><td class="r">${v.rate}%</td><td class="r">${mmss(v.time)}</td>${period === "week" ? `<td>${esc(v.dayKey.slice(5))}</td>` : ""}<td class="r"><button class="sm del" data-del="${esc(v.id)}">지우기</button></td></tr>`).join("")}
     </tbody></table>`).join("");
   $("#bdMsg").textContent = gs.length ? "" : period === "week" ? "이번 주 기록이 아직 없어요." : "오늘 기록이 아직 없어요.";

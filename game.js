@@ -301,12 +301,12 @@ function finish(win) {
   $("#eIc").innerHTML = art(theme.host.icon); $("#eIc").classList.toggle("win", win);
   $("#eT").textContent = win ? theme.host.win : theme.host.lose;
   $("#eP").textContent = glue(win ? `${DIFFS[S.diff].label} 난이도에서 ${S.total}개를 모두 배달했어요.` : `${S.total}개 중 ${S.delivered}개를 배달했어요. 아무도 원하지 않는 것을 먼저 올리면 레일이 막혀요. 손님 주문을 보고 순서를 골라 보세요.`);
-  // 기록: 첫 바퀴 성공률(주 점수), 걸린 시간, 최고 연속. 별은 이겼을 때만
+  // 기록: 바로 배달 비율(한 바퀴 안에 손님이 가져간 접시, 주 점수), 걸린 시간, 최고 연속. 별은 이겼을 때만
   const rate = Math.round((S.first || 0) / S.total * 100), sec = Math.round(S.time || 0);
   const stars = win ? 1 + (rate >= 80) + (rate >= 95) : 0;
   const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
   $("#eS").innerHTML = (win ? `<div class="stars" aria-label="별 ${stars}개">${"★".repeat(stars)}<i>${"★".repeat(3 - stars)}</i></div>` : "")
-    + `<dl><div><dt>첫 바퀴 성공</dt><dd>${rate}%</dd></div><div><dt>걸린 시간</dt><dd>${mmss(sec)}</dd></div><div><dt>최고 연속</dt><dd>${S.maxCombo || 0}</dd></div></dl>`;
+    + `<dl><div><dt>바로 배달</dt><dd>${rate}%</dd></div><div><dt>걸린 시간</dt><dd>${mmss(sec)}</dd></div><div><dt>최고 연속</dt><dd>${S.maxCombo || 0}</dd></div></dl>`;
   $("#eR").textContent = "";
   const res = { win, rate, time: Math.round((S.time || 0) * 10), combo: S.maxCombo || 0, stars, total: S.total, themeId: S.themeId, diff: S.diff, seed: S.seed };
   if (window.Rank) window.Rank.onFinish(res);
